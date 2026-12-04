@@ -37,22 +37,23 @@ export default function ProfilePage() {
         <section style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
           <Avatar name={user.name} large />
           <div style={{ flex: 1, minWidth: 200 }}>
-            <h1 style={{ fontSize: 36 }}>{user.name}</h1>
-            <p className="muted">{user.email}</p>
+            <p className="eyebrow">Operator profile</p>
+            <h1 style={{ fontSize: 'clamp(30px,4vw,44px)', marginTop: 6 }}>{user.name}</h1>
+            <p className="muted mono" style={{ fontSize: 13 }}>{user.email}</p>
           </div>
-          <Link href="/editor" className="btn btn-primary">Write a post</Link>
+          <Link href="/editor" className="btn btn-primary">+ New post</Link>
         </section>
 
         <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 16, margin: '32px 0 48px' }}>
           {stats.map(s => (
-            <div key={s.label} className="panel">
-              <dt className="faint" style={{ fontSize: 13 }}>{s.label}</dt>
-              <dd style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 600 }}>{s.value.toLocaleString()}</dd>
+            <div key={s.label} className="panel spot hud">
+              <dt className="label">{s.label}</dt>
+              <dd className="stat-num">{s.value.toLocaleString()}</dd>
             </div>
           ))}
         </dl>
 
-        <h2 style={{ fontSize: 26, marginBottom: 16 }}>Your posts</h2>
+        <h2 style={{ fontSize: 26, marginBottom: 16 }}>Your posts <span className="mono faint" style={{ fontSize: 15 }}>[{mine.length}]</span></h2>
         {mine.length === 0 ? (
           <div className="panel" style={{ textAlign: 'center', padding: 48 }}>
             <p className="muted" style={{ marginBottom: 16 }}>You haven’t published anything yet.</p>
@@ -63,7 +64,7 @@ export default function ProfilePage() {
             {mine.map(p => (
               <li key={p.slug} className="panel" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 220 }}>
-                  <Link href={`/blog/${p.slug}`} style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 600 }}>{p.title}</Link>
+                  <Link href={`/blog/${p.slug}`} style={{ fontFamily: 'var(--font-display)', fontSize: 21, fontWeight: 600, letterSpacing: '-0.02em' }}>{p.title}</Link>
                   <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>
                     {p.category} · {p.date} · {(p.views ?? 0).toLocaleString()} {p.views === 1 ? 'view' : 'views'} · ♥ {p.likes ?? 0}{p.featured && ' · Featured'}
                   </div>

@@ -24,15 +24,15 @@ export default function SavedPage() {
     <>
       <SiteHeader />
       <main id="main" className="wrap" style={{ paddingTop: 40 }}>
-        <p className="eyebrow">Read later</p>
-        <h1 style={{ fontSize: 'clamp(32px,5vw,48px)', margin: '6px 0 32px' }}>Saved posts</h1>
+        <p className="eyebrow">Queue</p>
+        <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', margin: '8px 0 32px' }}>Saved <span className="glow-text">posts</span></h1>
         {!user || !hydrated ? null : saved.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 24 }}>
             {saved.map(p => <PostCard key={p.slug} post={p} />)}
           </div>
         ) : (
           <div className="panel" style={{ textAlign: 'center', padding: 56 }}>
-            <h2 style={{ fontSize: 24 }}>Nothing saved yet.</h2>
+            <h2 style={{ fontSize: 26 }}>Queue empty.</h2>
             <p className="muted" style={{ margin: '8px 0 20px' }}>Tap the bookmark on any post to keep it here.</p>
             <Link href="/dashboard" className="btn btn-ink">Browse posts</Link>
           </div>
