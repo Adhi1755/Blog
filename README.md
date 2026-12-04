@@ -224,4 +224,169 @@ A walk through every screen: what you are looking at, and where it lives in the 
 | `⌘ Enter` / `Ctrl Enter` | Studio | Publish (or save changes) |
 | `Tab` | Anywhere | First stop is a *Skip to content* link |
 
-<!-- ARCHITECTURE-SECTIONS -->
+## 4. Architecture
+
+Blogram is a **thin-backend, rich-frontend** app: a Next.js (App Router) client does almost everything, a small Flask service handles accounts, and a separate microservice classifies posts. Diagrams are [Mermaid](https://mermaid.js.org) and render natively on GitHub.
+
+### 4.1 System overview
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser · Next.js 16 / React 19"]
+    direction TB
+    UI["Pages and components<br/>feed · reader · studio · profile"]
+    HK["Hooks and context<br/>usePosts · useBookmarks · AuthContext"]
+    LS[("localStorage<br/>posts · drafts · bookmarks<br/>theme · JWT session")]
+    UI --> HK --> LS
+  end
+
+  API["Flask API<br/>register · login · me · health"]
+  DB[("SQLite<br/>users table")]
+  ML["ML service on Render<br/>TF-IDF + SVM classifier"]
+
+  HK -- "REST + Bearer JWT" --> API
+  API --> DB
+  UI -- "POST /predict" --> ML
+```
+
+The browser talks to **two** remote services. Everything content-related (posts, likes, comments, bookmarks, drafts) is currently stored in the browser; see the [roadmap](#11-known-limitations--roadmap).
+
+### 4.2 Frontend modules
+
+```mermaid
+flowchart TD
+  subgraph Pages["app/ — routes"]
+    P1["/ landing"]
+    P2["/dashboard feed"]
+    P3["/blog/[slug] reader"]
+    P4["/editor studio"]
+    P5["/saved · /profile"]
+    P6["/login · /register"]
+  end
+
+  subgraph Shared["app/components"]
+    C1["SiteHeader · SiteFooter"]
+    C2["PostCard · Avatar · BookmarkButton"]
+    C3["ArticleBody · CodeBlock"]
+    C4["CommandPalette · ThemeToggle · Toast · Spotlight"]
+    C5["ComposerDemo · AuthShell"]
+  end
+
+  subgraph State["hooks and context"]
+    H1["AuthContext<br/>JWT session"]
+    H2["usePosts<br/>CRUD, likes, comments"]
+    H3["useBookmarks"]
+  end
+
+  subgraph Utils["utils and data"]
+    U1["markdown.tsx<br/>parse · render · blocksToMarkdown · safeUrl"]
+    U2["author.ts<br/>initials and colours"]
+    U3["data/posts.ts<br/>types + seed posts"]
+  end
+
+  Pages --> Shared
+  Pages --> State
+  Shared --> U1
+  State --> U1
+  State --> U3
+  H2 --> U2
+```
+
+Rule of thumb: **pages** compose **components**, read and write through **hooks**, and rely on pure **utils**. Design tokens and component classes live in one stylesheet, [`globals.css`](app/globals.css).
+
+### 4.3 Content pipeline (Markdown → blocks → UI)
+
+Posts are stored as structured **blocks**, not raw Markdown or HTML. That keeps rendering safe (no `dangerouslySetInnerHTML` for user content) and makes the same renderer usable for the preview, the reader and the landing-page demo.
+
+```mermaid
+flowchart LR
+  MD["Markdown text<br/>typed in the studio"] -->|"parseMarkdownToBlocks"| BL["ContentBlock array<br/>heading · paragraph · code · tip<br/>quote · list · image"]
+  BL -->|"stored on the post"| ST[("localStorage")]
+  BL -->|"ArticleBody"| UI["React elements"]
+  BL -->|"blocksToMarkdown"| MD2["Markdown text<br/>when editing"]
+  UI --> IN["renderInline<br/>bold · italic · code · links"]
+  IN --> SAFE["safeUrl allow-list<br/>http(s) · mailto · relative"]
+```
+
+`blocksToMarkdown` is the inverse of the parser — it is what makes editing lossless.
+
+### 4.4 Publish flow
+
+```mermaid
+sequenceDiagram
+  actor W as Writer
+  participant S as Studio page
+  participant P as Markdown parser
+  participant H as usePosts
+  participant L as localStorage
+
+  W->>S: Publish (or Cmd/Ctrl + Enter)
+  S->>S: 1 Validate title, summary, body, category, cover URL
+  alt validation fails
+    S-->>W: Close run log, highlight fields
+  else valid
+    S->>P: 2 parseMarkdownToBlocks(content)
+    P-->>S: blocks and word count
+    S->>H: 3 addPost or updatePost
+    H->>L: persist posts, clear the draft
+    S-->>W: 4 Go live, redirect to /blog/slug
+  end
+```
+
+### 4.5 Authentication flow
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant F as Next.js client
+  participant A as Flask API
+  participant D as SQLite
+
+  U->>F: Submit email and password
+  F->>A: POST /api/auth/login
+  A->>D: Look up user, verify PBKDF2 hash
+  D-->>A: user row
+  A-->>F: 200 JWT (8 h) and user
+  F->>F: Save token and user in localStorage
+  Note over F: On each page load the token is re-checked
+  F->>A: GET /api/auth/me with Bearer token
+  alt token valid
+    A-->>F: user profile
+  else expired or invalid
+    A-->>F: 401
+    F->>F: Clear session, redirect to /login
+  end
+```
+
+### 4.6 AI category prediction
+
+```mermaid
+sequenceDiagram
+  actor W as Writer
+  participant S as Studio page
+  participant M as ML service (Render)
+
+  W->>S: Predict with AI
+  S->>M: POST /predict with title and description
+  Note over S,M: 30 s timeout, the free tier may be asleep
+  alt success
+    M-->>S: prediction, for example Next.js
+    S-->>W: Category filled in
+  else timeout or error
+    S-->>W: Friendly message, pick a category manually
+  end
+```
+
+### 4.7 Where data lives
+
+| Data | Stored in | Key / table | Notes |
+|---|---|---|---|
+| Accounts | SQLite (Flask) | `users` | Passwords hashed with PBKDF2-SHA256 |
+| Session | `localStorage` | `blogspace_token`, `blogspace_user` | JWT, 8-hour expiry |
+| Posts, likes, comments, views | `localStorage` | `blogspace_posts` | Seeded from `app/data/posts.ts` on first load |
+| "I liked this" flag | `localStorage` | `liked_<slug>` | Per browser |
+| Bookmarks | `localStorage` | `blogram_bookmarks` | Slug list |
+| Draft (new post) | `localStorage` | `blogram_draft` | Autosaved; cleared on publish |
+| Theme | `localStorage` | `blogram_theme` | `light` or `dark`; unset means dark |
+
+<!-- REST-SECTIONS -->
