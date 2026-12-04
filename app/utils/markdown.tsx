@@ -1,25 +1,35 @@
 import React from 'react'
 import type { ContentBlock } from '../data/posts'
 
+const BULLET = /^\s*[-*]\s+/
+const ORDERED = /^\s*\d+[.)]\s+/
+const IMAGE = /^!\[(.*?)\]\((\S+?)\)\s*$/
+
+/** Only allow URL schemes that cannot execute script. */
+export function safeUrl(url: string, { allowMailto = true } = {}): string | null {
+  const u = url.trim()
+  if (u.startsWith('/') || u.startsWith('#')) return u
+  if (/^https?:\/\//i.test(u)) return u
+  if (allowMailto && /^mailto:/i.test(u)) return u
+  return null
+}
+
 // Parses full string content into structured ContentBlock[]
 export function parseMarkdownToBlocks(markdown: string): ContentBlock[] {
   if (!markdown) return []
 
   const blocks: ContentBlock[] = []
-  
-  // Normalize newlines
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
-  
+
   let inCodeBlock = false
   let codeBuffer: string[] = []
   let codeLang = 'text'
-
-  let currentParagraph: string[] = []
+  let paragraph: string[] = []
 
   function flushParagraph() {
-    if (currentParagraph.length > 0) {
-      blocks.push({ type: 'paragraph', text: currentParagraph.join('\n') })
-      currentParagraph = []
+    if (paragraph.length > 0) {
+      blocks.push({ type: 'paragraph', text: paragraph.join('\n') })
+      paragraph = []
     }
   }
 
@@ -44,82 +54,97 @@ export function parseMarkdownToBlocks(markdown: string): ContentBlock[] {
       continue
     }
 
-    if (line.trim() === '') {
-      flushParagraph()
-      continue
-    }
+    if (line.trim() === '') { flushParagraph(); continue }
 
-    const headingMatch = line.match(/^(#{1,6})\s+(.*)/)
-    if (headingMatch) {
-      flushParagraph()
-      blocks.push({ type: 'heading', text: headingMatch[2].trim() })
-      continue
-    }
+    const heading = line.match(/^(#{1,6})\s+(.*)/)
+    if (heading) { flushParagraph(); blocks.push({ type: 'heading', text: heading[2].trim() }); continue }
 
-    const tipMatch = line.match(/^>\s*tip:\s*(.*)/i)
-    if (tipMatch) {
-      flushParagraph()
-      blocks.push({ type: 'tip', text: tipMatch[1].trim() })
-      continue
-    }
+    const image = line.trim().match(IMAGE)
+    if (image) { flushParagraph(); blocks.push({ type: 'image', alt: image[1], src: image[2] }); continue }
 
-    // Is List item?
-    if (/^\s*[-*]\s+/.test(line)) {
-      // Lookahead to consume all subsequent list lines
+    const tip = line.match(/^>\s*tip:\s*(.*)/i)
+    if (tip) { flushParagraph(); blocks.push({ type: 'tip', text: tip[1].trim() }); continue }
+
+    const quote = line.match(/^>\s?(.*)/)
+    if (quote) {
       flushParagraph()
-      const items = [line.replace(/^\s*[-*]\s+/, '').trim()]
-      while (i + 1 < lines.length && /^\s*[-*]\s+/.test(lines[i + 1])) {
-        items.push(lines[i + 1].replace(/^\s*[-*]\s+/, '').trim())
-        i++
+      const parts = [quote[1]]
+      while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1]) && !/^>\s*tip:/i.test(lines[i + 1])) {
+        parts.push(lines[++i].replace(/^>\s?/, ''))
       }
-      blocks.push({ type: 'list', items })
+      blocks.push({ type: 'quote', text: parts.join('\n').trim() })
       continue
     }
 
-    // Otherwise, push line to current paragraph
-    currentParagraph.push(line)
+    const listRe = BULLET.test(line) ? BULLET : ORDERED.test(line) ? ORDERED : null
+    if (listRe) {
+      flushParagraph()
+      const items = [line.replace(listRe, '').trim()]
+      while (i + 1 < lines.length && listRe.test(lines[i + 1])) {
+        items.push(lines[++i].replace(listRe, '').trim())
+      }
+      blocks.push({ type: 'list', items, ordered: listRe === ORDERED || undefined })
+      continue
+    }
+
+    paragraph.push(line)
   }
 
   flushParagraph()
-
-  // Handle unclosed code block
-  if (inCodeBlock) {
-    blocks.push({ type: 'code', language: codeLang, code: codeBuffer.join('\n') })
-  }
-
+  if (inCodeBlock) blocks.push({ type: 'code', language: codeLang, code: codeBuffer.join('\n') })
   return blocks
+}
+
+/** Inverse of parseMarkdownToBlocks — lets the editor re-open an existing post without losing structure. */
+export function blocksToMarkdown(blocks: ContentBlock[] | undefined): string {
+  if (!blocks) return ''
+  return blocks
+    .map((b): string => {
+      switch (b.type) {
+        case 'paragraph': return b.text
+        case 'heading': return `## ${b.text}`
+        case 'code': return '```' + (b.language === 'text' ? '' : b.language) + '\n' + b.code + '\n```'
+        case 'tip': return `> tip: ${b.text}`
+        case 'quote': return b.text.split('\n').map(l => `> ${l}`).join('\n')
+        case 'image': return `![${b.alt}](${b.src})`
+        case 'list': return b.items.map((it, n) => (b.ordered ? `${n + 1}. ${it}` : `- ${it}`)).join('\n')
+      }
+    })
+    .join('\n\n')
+}
+
+export function slugifyHeading(text: string): string {
+  return text.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-')
+}
+
+export function countWords(text: string): number {
+  const t = text.trim()
+  return t ? t.split(/\s+/).length : 0
 }
 
 // Parses inline markdown inside a string into React nodes
 export function renderInline(text: string | undefined): React.ReactNode {
   if (!text) return null
 
-  // We convert basic inline rules into tokens: **bold**, _italic_, `code`, [link](url)
-  // Split by regex capturing groups to keep the matches
-  const regex = /(\*\*.*?\*\*|_.*?_|`.*?`|\[.*?\]\(.*?\))/g
-  const parts = text.split(regex)
-
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={i} className="font-extrabold text-black">{part.slice(2, -2)}</strong>
+  const regex = /(\*\*[^*]+\*\*|(?<![\w])_[^_]+_(?![\w])|`[^`]+`|\[[^\]]*\]\([^)]*\))/g
+  return text.split(regex).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>
     }
-    if (part.startsWith('_') && part.endsWith('_')) {
-      return <em key={i} className="italic">{part.slice(1, -1)}</em>
+    if (part.length > 2 && part.startsWith('_') && part.endsWith('_')) {
+      return <em key={i}>{part.slice(1, -1)}</em>
     }
-    if (part.startsWith('`') && part.endsWith('`')) {
+    if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
+      return <code key={i}>{part.slice(1, -1)}</code>
+    }
+    const link = part.match(/^\[([^\]]*)\]\(([^)]*)\)$/)
+    if (link) {
+      const href = safeUrl(link[2])
+      if (!href) return <React.Fragment key={i}>{link[1]}</React.Fragment>
+      const external = /^https?:/i.test(href)
       return (
-        <code key={i} className="bg-neutral-100 border border-neutral-200 px-1 py-0.5 rounded-sm text-xs font-mono text-black font-semibold">
-          {part.slice(1, -1)}
-        </code>
-      )
-    }
-    if (part.startsWith('[') && part.includes('](') && part.endsWith(')')) {
-      const closingBracket = part.indexOf('](')
-      const label = part.slice(1, closingBracket)
-      const url = part.slice(closingBracket + 2, -1)
-      return (
-        <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-black underline underline-offset-4 decoration-neutral-300 hover:decoration-black transition-colors font-medium">
-          {label}
+        <a key={i} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+          {link[1]}
         </a>
       )
     }
