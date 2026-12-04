@@ -1,237 +1,227 @@
-# Blogram — a calm place to write and read
+<div align="center">
 
-> A full-stack blogging platform with a Markdown editor, live preview, ML-assisted category prediction and a reading experience built around good typography. Next.js 16 + React 19 on the front, Flask on the back.
+# blogram_
+
+**A futuristic publishing platform — write in a live-preview studio, publish through a visible pipeline, read in a terminal-grade interface.**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000?logo=flask)](https://flask.palletsprojects.com)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com)
+[![Theme](https://img.shields.io/badge/theme-Neon%20Terminal-FF6A00)](#6-design-system)
 
-> **About this fork.** This is [Meghana0955/Blog](https://github.com/Meghana0955/Blog), forked from [Adhi1755/Blog](https://github.com/Adhi1755/Blog). It keeps the original architecture and ML integration, and adds a complete UI redesign plus a set of new reader and writer features. See [What's new in this fork](#-whats-new-in-this-fork).
+![Landing page](docs/screenshots/landing-hero.png)
+
+</div>
+
+> **About this fork.** This is [Meghana0955/Blog](https://github.com/Meghana0955/Blog), forked from [Adhi1755/Blog](https://github.com/Adhi1755/Blog). It keeps the original architecture and ML integration and adds a complete futuristic redesign plus new reader and writer features. Everything that changed is listed in [What's new in this fork](#10-whats-new-in-this-fork).
 
 ---
 
-## 📸 Screenshots
+## Agenda
 
-| Landing | Login |
+What this project sets out to do, and what this document covers.
+
+**The product agenda**
+
+1. **Make writing feel instant.** A split-pane studio where the finished article renders as you type, drafts autosave, and publishing is one keystroke.
+2. **Make publishing legible.** Instead of a spinner, a run log shows what actually happens: validate → render → save → live.
+3. **Let AI assist, never block.** A TF-IDF + SVM model suggests a category; if the service is asleep you simply pick one yourself.
+4. **Make reading calm and fast.** Progress bar, scroll-spying table of contents, copyable code windows, related posts, and a command palette to get anywhere without the mouse.
+5. **Stay accessible and honest.** Keyboard-first, labelled controls, reduced-motion support, light and dark themes — and documentation that states the limitations plainly.
+
+**This document**
+
+| You want to… | Go to |
 |---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Login](docs/screenshots/auth.png) |
-
-| Feed (light) | Feed (dark) |
-|---|---|
-| ![Feed in light theme](docs/screenshots/feed.png) | ![Feed in dark theme](docs/screenshots/feed_dark.png) |
-
-| Reader — progress bar and table of contents | Editor — live preview |
-|---|---|
-| ![Reader](docs/screenshots/reader.png) | ![Editor with live preview](docs/screenshots/editor.png) |
+| See what it looks like and how each screen works | [Product tour](#2-product-tour) |
+| Understand how the pieces fit together | [Architecture](#4-architecture) |
+| Run it locally | [Getting started](#7-getting-started) |
+| Know what's missing | [Known limitations & roadmap](#11-known-limitations--roadmap) |
 
 ---
 
-## ✨ Features
+## Table of contents
 
-### Writing
-- **Markdown editor with live preview.** Flip between *Write* and *Preview*; the preview uses the same component readers see.
-- **Formatting toolbar:** headings, bold, italic, bulleted and numbered lists, quotes, inline code, links.
-- **Rich blocks:** fenced code blocks (with language label), `> tip:` callouts, blockquotes, images (`![alt](https://…)`), ordered and unordered lists.
-- **Draft autosave.** New posts save to your browser as you type; a restore/discard banner appears next time.
-- **AI category prediction.** One click sends the title and summary to the ML service and fills in the category. You can always pick one manually if the service is cold-starting or offline.
-- Tags, cover image (URL, validated and previewed), "feature this post", live word count and read time.
-- Editing an existing post round-trips losslessly (code blocks, lists, callouts and images are preserved).
-
-### Reading
-- **Feed** with a featured hero, search across titles / summaries / authors / tags, category chips, tag filter and sorting (newest, most liked, most viewed).
-- **Reader** with a reading-progress bar, a sticky scroll-spying **table of contents**, **related posts**, share (Web Share API with clipboard fallback), likes and comments.
-- **Bookmarks.** Save posts for later and find them on the *Saved* page.
-- **Profile** with totals for posts, likes, views and comments, plus edit and delete for your own posts.
-
-### Platform
-- **Light and dark themes.** Follows the OS by default; a toggle remembers your choice and avoids a flash on load.
-- **Accessible by default:** skip link, labelled controls, visible focus rings, `aria-live` result counts, `prefers-reduced-motion` respected.
-- **Responsive** from 375px phones up to wide desktops.
-- **Auth:** JWT register/login through the Flask backend (8-hour tokens, PBKDF2-SHA256 password hashing).
-- **Safe rendering:** user-written links are restricted to `http(s)`, `mailto:` and relative URLs, so `javascript:` links are neutralised.
-- Custom 404, error and loading pages.
-
----
-
-## 🆕 What's new in this fork
-
-**Redesign.** The whole interface was rebuilt on a new "Paper & Ink" design system: warm paper surfaces, deep ink text, one indigo accent, Fraunces serif headings with Inter body text and JetBrains Mono for code. Styles moved out of thousands of lines of inline JavaScript objects into design tokens and shared component classes in [`app/globals.css`](app/globals.css).
-
-**New features:** dark mode, bookmarks and Saved page, tag filter and sorting, search over tags/authors, live Markdown preview, draft autosave, reading progress, table of contents, related posts, share, image / numbered-list / blockquote Markdown support, password strength meter, 404/error/loading pages.
-
-**Bugs fixed**
-
-| Issue in the original | Fix |
-|---|---|
-| Editing a post flattened it to plain text, **silently deleting code blocks, lists and tips** on save | Blocks are converted back to Markdown for editing (`blocksToMarkdown`) |
-| Landing page advertised AI summaries, recommendations, image uploads and invented stats ("12k+ writers", "4.9★") | Copy now describes only what exists |
-| "Forgot?" link on login went nowhere | Removed until a reset flow exists |
-| "My posts" matched authors by *display name* (two people named "Alex" shared a profile) | Posts carry the author's id; name matching remains only for the seed data |
-| `javascript:` URLs allowed in user-authored links | Scheme allow-list |
-| Read time was computed from the summary | Computed from the body |
-| `backend/venv` (850 files) and the SQLite DB were committed despite `.gitignore` | Untracked |
-| Default JWT secret used silently in production | Backend logs a warning |
+1. [Features](#1-features)
+2. [Product tour](#2-product-tour)
+   - [Landing page](#21-landing-page)
+   - [Command palette](#22-command-palette)
+   - [Feed](#23-feed)
+   - [Reader](#24-reader)
+   - [Studio (editor)](#25-studio-editor)
+   - [Publish pipeline](#26-publish-pipeline)
+   - [Saved, profile and sign-in](#27-saved-profile-and-sign-in)
+   - [Light theme and mobile](#28-light-theme-and-mobile)
+3. [Keyboard shortcuts](#3-keyboard-shortcuts)
+4. [Architecture](#4-architecture)
+   - [System overview](#41-system-overview)
+   - [Frontend modules](#42-frontend-modules)
+   - [Content pipeline](#43-content-pipeline-markdown--blocks--ui)
+   - [Publish flow](#44-publish-flow)
+   - [Authentication flow](#45-authentication-flow)
+   - [AI category prediction](#46-ai-category-prediction)
+   - [Where data lives](#47-where-data-lives)
+5. [Tech stack](#5-tech-stack)
+6. [Design system](#6-design-system)
+7. [Getting started](#7-getting-started)
+8. [Project structure](#8-project-structure)
+9. [Backend API & ML service](#9-backend-api--ml-service)
+10. [What's new in this fork](#10-whats-new-in-this-fork)
+11. [Known limitations & roadmap](#11-known-limitations--roadmap)
+12. [Deployment & license](#12-deployment--license)
 
 ---
 
-## 🧱 Tech stack
+## 1. Features
 
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16 (App Router, Turbopack), React 19, TypeScript 5 |
-| Styling | Tailwind CSS 4 import + hand-written design tokens and component classes in `globals.css` |
-| Fonts | Fraunces, Inter, JetBrains Mono via `next/font` |
-| State | React Context (auth), custom hooks, `useSyncExternalStore` (theme, bookmarks) |
-| Backend | Flask 3.1, Flask-JWT-Extended, Flask-CORS |
-| Database | SQLite (users) |
-| ML | Remote TF-IDF + SVM classifier (separate Render microservice) |
-| Tooling | ESLint 9, Flake8, Docker (multi-stage, Node 22 Alpine), GitHub Actions |
+**Writing**
+- Split-pane Markdown studio with a **live preview** that uses the exact reader component.
+- Formatting toolbar, fenced code blocks (rendered as terminal windows), `> tip:` callouts, quotes, images, bulleted and numbered lists.
+- **Draft autosave** with timestamp and a restore/discard banner.
+- **AI category prediction** with a scanning state and a manual fallback.
+- Tags, cover image (validated URL), "feature this post", word count and read time.
+- Lossless editing: reopening a post round-trips code blocks, lists and callouts.
+- `⌘/Ctrl + Enter` to publish.
 
----
+**Reading**
+- Feed with a **control sidebar**: search (titles, summaries, authors, tags), category counts, tag filter, sort by newest / liked / viewed, **grid or list** layout.
+- Featured hero, likes, comments, bookmarks and a **Saved** queue.
+- Reader with **progress bar**, **scroll-spying table of contents**, copy-able code windows, share (Web Share API with clipboard fallback) and **related posts**.
 
-## 📂 Project structure
-
-```
-app/
-├── blog/[slug]/       Reader: progress, TOC, likes, comments, related posts
-├── dashboard/         Feed: search, filters, sorting, featured hero
-├── editor/            Write / Preview, autosave, AI category prediction
-├── saved/             Bookmarked posts
-├── profile/           Author stats and post management
-├── login/ register/   Auth pages
-├── components/        SiteHeader, SiteFooter, PostCard, ArticleBody, Avatar,
-│                      BookmarkButton, ThemeToggle, Toast, AuthShell
-├── context/           AuthContext (JWT session)
-├── hooks/             usePosts, useBookmarks
-├── utils/             markdown (parse, render, blocksToMarkdown, safeUrl), author
-├── data/              Seed posts and content types
-├── globals.css        Design tokens (light/dark) and component styles
-├── layout.tsx         Fonts, theme bootstrap, providers
-├── not-found.tsx · error.tsx · loading.tsx
-backend/
-├── app.py             Flask API: register, login, me, health
-└── requirements.txt
-docs/screenshots/      Images used in this README
-```
+**Platform**
+- **Command palette** (`⌘/Ctrl + K`): jump to pages, search posts, toggle theme, log out.
+- **Dark-first "Neon Terminal" theme** with an opt-in light theme (remembered, no flash on load).
+- JWT auth (8-hour tokens, PBKDF2-SHA256 hashing).
+- Safe rendering: user links are limited to `http(s)`, `mailto:` and relative URLs.
+- Accessible: skip link, labelled controls, visible focus, `aria-live` counts, `prefers-reduced-motion` respected.
+- Responsive from 375 px phones to wide desktops; custom 404, error and loading pages.
 
 ---
 
-## 🚀 Getting started
+## 2. Product tour
 
-**Prerequisites:** Node.js ≥ 20, Python ≥ 3.10 (for the local backend), Docker (optional).
+A walk through every screen: what you are looking at, and where it lives in the code.
 
-```bash
-git clone https://github.com/Meghana0955/Blog.git
-cd Blog
-```
+### 2.1 Landing page
 
-### Frontend
+![Landing hero](docs/screenshots/landing-hero.png)
 
-```bash
-npm install
-npm run dev          # http://localhost:3000
-```
+**What you're seeing.** The first thing a visitor sees: a dark canvas with an engineering grid and two ambient light sources (orange and cyan), a floating glass header, and a headline with an orange→cyan gradient accent. The pulsing green dot reads "Studio online" and is purely decorative.
 
-### Backend (optional — only needed to point at your own API)
+**How it works.**
+- Background grid and glows are one fixed `body::before` layer in [`globals.css`](app/globals.css) — no images.
+- The header is a floating glass bar ([`SiteHeader.tsx`](app/components/SiteHeader.tsx)); the logo is an inline SVG hex mark with a blinking cursor.
+- Logged-in users are redirected straight to the feed.
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python app.py                   # http://localhost:5001
-```
+![Landing: live composer demo](docs/screenshots/landing-composer.png)
 
-Then tell the frontend to use it:
+**What you're seeing.** A **live demo of the studio**. Markdown is typed on the left, the finished article renders on the right, and when typing ends a "predicted category" chip appears.
 
-```bash
-echo "NEXT_PUBLIC_API_URL=http://localhost:5001" > .env.local
-```
+**How it works.**
+- [`ComposerDemo.tsx`](app/components/ComposerDemo.tsx) types a script character by character and feeds the text through the **real** `parseMarkdownToBlocks` + `ArticleBody` — the preview is not a mock-up.
+- The category chip is a demo; it is not calling the ML service.
+- With `prefers-reduced-motion` the demo renders fully typed and static.
 
-If `NEXT_PUBLIC_API_URL` is unset the app falls back to the hosted backend from the upstream project.
+![Landing: capabilities](docs/screenshots/landing-features.png)
 
-### Environment variables
+**What you're seeing.** A bento grid of capabilities. Cards carry a pointer-tracking spotlight and HUD corner brackets.
 
-Copy `.env.example` to `.env.local` and adjust.
+**How it works.** [`Spotlight.tsx`](app/components/Spotlight.tsx) writes the cursor position to `--mx / --my` on the hovered card; CSS paints a radial gradient from those variables.
 
-| Variable | Used by | Description |
+### 2.2 Command palette
+
+![Command palette](docs/screenshots/command-palette.png)
+
+**What you're seeing.** Press `⌘K` (or `Ctrl+K`) anywhere. Type to search posts by title, tag, category or author, or jump to a page or run an action (toggle theme, log out).
+
+**How it works.**
+- [`CommandPalette.tsx`](app/components/CommandPalette.tsx) follows the ARIA combobox/listbox pattern: arrow keys move, `Enter` runs, `Esc` closes and returns focus.
+- It reads posts straight from `localStorage` (read-only), so it can never overwrite the page's own state.
+
+### 2.3 Feed
+
+![Feed](docs/screenshots/feed.png)
+
+**What you're seeing.** A two-column layout: a sticky **control sidebar** (search, sort, category list with counts, tag cloud) and the post stream with a **featured hero** on top.
+
+**How it works.**
+- Filters are plain derived state in [`dashboard/page.tsx`](app/dashboard/page.tsx): category + tag + free-text search, then a sort.
+- The orange HUD brackets on the hero grow on hover.
+
+![Feed list view](docs/screenshots/feed-list.png)
+
+**What you're seeing.** The same feed in **list view** — denser, thumbnail on the left — toggled from the *Grid / List* switch.
+
+### 2.4 Reader
+
+![Reader](docs/screenshots/reader.png)
+
+**What you're seeing.** An article page: a mono metadata line (`CATEGORY // DATE // READ TIME // VIEWS`), a large display title, author and actions (save, share, plus edit/delete for the post's owner). The coloured line at the very top is the **reading-progress bar**.
+
+**How it works.** `ReadingProgress` listens to scroll and sets a width; owner detection compares `post.author.id` with the logged-in user id (falling back to name for seed posts).
+
+![Reader code window](docs/screenshots/reader-code.png)
+
+**What you're seeing.** Scrolled into the article: the **table of contents** (left) highlights the current section as you scroll, headings carry an orange `#` marker, and code renders in a **terminal window** with a *copy* button.
+
+**How it works.**
+- The TOC uses an `IntersectionObserver` over heading ids ([`blog/[slug]/page.tsx`](app/blog/[slug]/page.tsx)).
+- [`CodeBlock.tsx`](app/components/CodeBlock.tsx) uses the Clipboard API and shows "copied ✓".
+
+### 2.5 Studio (editor)
+
+![Studio](docs/screenshots/editor-studio.png)
+
+**What you're seeing.** The writing studio. Title and summary at the top, a settings strip (category with **AI prediction**, tags, cover image, feature flag), then the **split pane**: Markdown on the left, live preview on the right, with a formatting toolbar. The green dot and time show the last **draft autosave**.
+
+**How it works.**
+- Below 1100 px the two panes become *Write / Preview* tabs.
+- Autosave writes to `localStorage` 700 ms after you stop typing; a restore banner appears on the next visit.
+- "Predict with AI" calls the ML service, shows a scanning bar while waiting, and times out after 30 s with a message that lets you pick a category manually.
+
+### 2.6 Publish pipeline
+
+![Publish pipeline](docs/screenshots/publish-pipeline.png)
+
+**What you're seeing.** Press **Publish** (or `⌘/Ctrl+Enter`) and a **run log** appears: *Validate post → Render content blocks → Save to library → Go live*, each with a result ("5 blocks · 39 words", "3 tags · CSS"). It then redirects to the live post.
+
+**How it works.** Every step does real work (field validation, parsing Markdown into blocks, persisting the post). Short pauses between steps only keep the log readable. See [Publish flow](#44-publish-flow).
+
+### 2.7 Saved, profile and sign-in
+
+![Saved posts](docs/screenshots/saved.png)
+
+**What you're seeing.** The **Saved** queue — posts you bookmarked with the ribbon icon on any card or article.
+
+**How it works.** [`useBookmarks.ts`](app/hooks/useBookmarks.ts) stores slugs in `localStorage` and syncs every component (and other tabs) through `useSyncExternalStore`.
+
+![Profile](docs/screenshots/profile.png)
+
+**What you're seeing.** Your profile: totals for posts, likes, views and comments as HUD tiles, and a list of your posts with *Edit* and *Delete* (confirmation required).
+
+![Login](docs/screenshots/auth.png)
+
+**What you're seeing.** Split-screen sign-in with a terminal "session" panel. Inline validation, show/hide password, and a hint that the server can take a few seconds to wake up (free-tier hosting).
+
+### 2.8 Light theme and mobile
+
+| Light theme | Mobile feed | Mobile landing |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | frontend | Base URL of the Flask backend |
-| `JWT_SECRET_KEY` | backend | Secret for signing tokens. **Set this in production** — the built-in default is public |
-| `CORS_ORIGINS` | backend | Comma-separated origins allowed to call the API (must include your frontend's origin) |
-| `PORT` | backend | Port to listen on (default `5001`) |
-| `FLASK_ENV` | backend | `development` enables debug mode |
+| ![Feed in the light theme](docs/screenshots/feed-light.png) | ![Feed on a phone](docs/screenshots/mobile-feed.png) | ![Landing on a phone](docs/screenshots/mobile-landing.png) |
 
-### Scripts
-
-```bash
-npm run dev      # development server
-npm run build    # production build
-npm run start    # serve the production build
-npm run lint     # ESLint over app/
-```
-
-### Docker
-
-```bash
-docker build -t blogram .
-docker run -p 3000:3000 blogram
-```
+**What you're seeing.** The same interface in the opt-in **light theme** (a slightly deeper orange keeps text contrast above AA), and on a 390 px phone where the navigation drops to its own row and the sidebar stacks above the posts. No page scrolls horizontally on any route at 375 px.
 
 ---
 
-## 🤖 ML category prediction
+## 3. Keyboard shortcuts
 
-The editor calls a separately deployed model:
+| Keys | Where | Action |
+|---|---|---|
+| `⌘ K` / `Ctrl K` | Anywhere | Open or close the command palette |
+| `↑` `↓` · `Enter` · `Esc` | Palette | Move · run · close |
+| `⌘ Enter` / `Ctrl Enter` | Studio | Publish (or save changes) |
+| `Tab` | Anywhere | First stop is a *Skip to content* link |
 
-```http
-POST https://blogengine-zovn.onrender.com/predict
-Content-Type: application/json
-
-{ "title": "Getting Started with Server Components", "description": "A deep dive into RSC." }
-```
-
-```json
-{ "prediction": "Next.js" }
-```
-
-The service runs on a free tier and can take ~30 seconds to wake up. The editor times out after 30s with a friendly message and lets you choose a category manually.
-
----
-
-## 🔌 Backend API
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | — | Create an account, returns a JWT |
-| `POST` | `/api/auth/login` | — | Log in, returns a JWT |
-| `GET` | `/api/auth/me` | JWT | Current user |
-| `GET` | `/api/health` | — | Health check |
-
----
-
-## ⚠️ Known limitations & roadmap
-
-These are the biggest gaps that remain, in rough priority order.
-
-1. **Posts, likes, comments and bookmarks live in `localStorage`.** Only accounts are stored server-side, so posts are not shared between users or devices. The next big step is a `posts` / `comments` / `likes` API on the Flask backend (with ownership checks) and moving `usePosts` to it.
-2. **No password reset or email verification.**
-3. **JWT is kept in `localStorage`** (readable by any XSS). Moving to an `HttpOnly` cookie is recommended once the backend serves posts.
-4. **No image upload.** Covers and inline images are URLs.
-5. **No automated tests.** The parser (`app/utils/markdown.tsx`) and the backend auth routes are the best first targets.
-6. **View and like counts are per-browser**, a consequence of (1).
-7. **Pagination / infinite scroll** for the feed once posts are server-backed.
-
----
-
-## 🌐 Deployment
-
-The upstream project is deployed with the frontend on Vercel and the backend and ML service on Render; `vercel.json` describes the combined deployment. For your own deployment, set `NEXT_PUBLIC_API_URL` on the frontend and `JWT_SECRET_KEY` and `CORS_ORIGINS` on the backend.
-
----
-
-## 📄 License
-
-MIT © 2026 Adithyan (original project). This fork's changes are by Meghana.
+<!-- ARCHITECTURE-SECTIONS -->
