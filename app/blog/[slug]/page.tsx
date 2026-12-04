@@ -111,7 +111,7 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
 
   if (!post) {
     return (
-      <><SiteHeader /><main id="main" className="wrap-narrow" style={{ padding: '96px 0', textAlign: 'center' }}>
+      <><SiteHeader /><main id="main" className="wrap-narrow" style={{ paddingTop: '96px', paddingBottom: '96px', textAlign: 'center' }}>
         <p className="eyebrow">404</p>
         <h1 style={{ fontSize: 40, margin: '8px 0 12px' }}>That post doesn’t exist.</h1>
         <p className="muted" style={{ marginBottom: 24 }}>It may have been deleted, or the link is wrong.</p>

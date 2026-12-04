@@ -162,7 +162,7 @@ function EditorContent() {
 
   if (loading || !user) return <><SiteHeader /><main id="main" /></>
   if (!owned) {
-    return <><SiteHeader /><main id="main" className="wrap-narrow" style={{ padding: '96px 0', textAlign: 'center' }}>
+    return <><SiteHeader /><main id="main" className="wrap-narrow" style={{ paddingTop: '96px', paddingBottom: '96px', textAlign: 'center' }}>
       <h1 style={{ fontSize: 36 }}>You can only edit your own posts.</h1>
     </main></>
   }

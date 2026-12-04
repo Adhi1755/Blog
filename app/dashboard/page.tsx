@@ -16,7 +16,7 @@ const time = (p: Post) => Date.parse(p.date) || 0
 
 function FeedSkeleton() {
   return (
-    <div className="wrap" style={{ padding: '40px 0' }}>
+    <div className="wrap" style={{ paddingTop: '40px', paddingBottom: '40px' }}>
       <div className="skeleton" style={{ height: 44, width: 280, marginBottom: 32 }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 24 }}>
         {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" style={{ height: 340, borderRadius: 12 }} />)}

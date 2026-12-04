@@ -31,7 +31,7 @@ export default function LandingPage() {
     <>
       <SiteHeader />
       <main id="main">
-        <section className="wrap" style={{ padding: 'clamp(56px,9vw,120px) 0 clamp(40px,6vw,72px)', textAlign: 'center' }}>
+        <section className="wrap" style={{ paddingTop: 'clamp(56px,9vw,120px)', paddingBottom: 'clamp(40px,6vw,72px)', textAlign: 'center' }}>
           <p className="eyebrow fade-up">A home for long-form thinking</p>
           <h1 className="fade-up d1" style={{ fontSize: 'clamp(44px,8vw,92px)', maxWidth: 960, margin: '16px auto 0', lineHeight: 1.02 }}>
             Write what you think.<br /><em style={{ color: 'var(--accent)', fontWeight: 500 }}>Find who’s listening.</em>
@@ -65,7 +65,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="wrap" style={{ padding: 'clamp(40px,6vw,80px) 0' }} aria-labelledby="features-h">
+        <section className="wrap" style={{ paddingTop: 'clamp(40px,6vw,80px)', paddingBottom: 'clamp(40px,6vw,80px)' }} aria-labelledby="features-h">
           <p className="eyebrow">What’s inside</p>
           <h2 id="features-h" style={{ fontSize: 'clamp(30px,4.5vw,46px)', margin: '8px 0 40px', maxWidth: 640 }}>Everything a writer needs. Nothing they don’t.</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(290px,1fr))', gap: 20 }}>
@@ -79,7 +79,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="wrap" style={{ padding: 'clamp(40px,6vw,80px) 0' }} aria-labelledby="how-h">
+        <section className="wrap" style={{ paddingTop: 'clamp(40px,6vw,80px)', paddingBottom: 'clamp(40px,6vw,80px)' }} aria-labelledby="how-h">
           <h2 id="how-h" style={{ fontSize: 'clamp(30px,4.5vw,46px)', marginBottom: 36 }}>Three steps to your first post</h2>
           <ol style={{ listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))', gap: 28 }}>
             {STEPS.map(s => (
@@ -92,7 +92,7 @@ export default function LandingPage() {
           </ol>
         </section>
 
-        <section className="wrap" style={{ padding: '40px 0 0' }}>
+        <section className="wrap" style={{ paddingTop: '40px', paddingBottom: '0' }}>
           <div style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 24, padding: 'clamp(36px,6vw,72px)', textAlign: 'center' }}>
             <h2 style={{ fontSize: 'clamp(30px,5vw,52px)', maxWidth: 640, margin: '0 auto' }}>Your next idea deserves more than a notes app.</h2>
             <Link href="/register" className="btn btn-lg" style={{ background: 'var(--bg)', color: 'var(--ink)', marginTop: 28 }}>Create your account</Link>
