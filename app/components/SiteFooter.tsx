@@ -5,7 +5,7 @@ export default function SiteFooter() {
     <footer className="site-footer">
       <div className="wrap row">
         <Logo />
-        <span>Built with Next.js, Flask and a scikit-learn category model.</span>
+        <span>Built with Next.js, Flask and a TF-IDF + SVM category model.</span>
       </div>
     </footer>
   )
