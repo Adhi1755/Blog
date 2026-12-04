@@ -3,7 +3,9 @@ export type ContentBlock =
   | { type: 'heading'; text: string }
   | { type: 'code'; language: string; code: string }
   | { type: 'tip'; text: string }
-  | { type: 'list'; items: string[] }
+  | { type: 'list'; items: string[]; ordered?: boolean }
+  | { type: 'quote'; text: string }
+  | { type: 'image'; src: string; alt: string }
 
 export type Comment = {
   id: string
@@ -27,6 +29,7 @@ export type Post = {
   views?: number
   comments?: Comment[]
   author: {
+    id?: number
     name: string
     initials: string
     avatarColor: string

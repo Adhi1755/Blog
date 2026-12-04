@@ -1,43 +1,45 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { AuthProvider } from './context/AuthContext'
+import { ToastProvider } from './components/Toast'
+import Spotlight from './components/Spotlight'
+import CommandPalette from './components/CommandPalette'
 
-const inter = Inter({
-  variable: '--font-inter',
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800', '900'],
-  display: 'swap',
-})
+const display = Space_Grotesk({ variable: '--font-grotesk', subsets: ['latin'], display: 'swap' })
+const body = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'swap' })
+const mono = JetBrains_Mono({ variable: '--font-mono-code', subsets: ['latin'], display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'Blogram — Write. Discover. Think.',
+  title: { default: 'Blogram — Write. Discover. Think.', template: '%s · Blogram' },
   description:
-    'Blogram is an AI-powered publishing platform for curious thinkers and serious writers. Auto-classification, smart summaries, and a beautiful Markdown editor.',
+    'Blogram is a futuristic publishing platform: a Markdown studio with live preview, ML-powered category prediction and a command-line-fast reading experience.',
   openGraph: {
     title: 'Blogram — Write. Discover. Think.',
-    description:
-      'An AI-powered publishing platform for curious thinkers and serious writers.',
+    description: 'A publishing platform for curious thinkers and serious writers.',
     type: 'website',
   },
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export const viewport: Viewport = {
+  themeColor: '#07080c',
+}
+
+// Runs before first paint so the saved theme never flashes the wrong colours.
+const themeScript = `try{var t=localStorage.getItem('blogram_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} h-full`}
-    >
+    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="antialiased" suppressHydrationWarning>
+      <body suppressHydrationWarning>
+        <a href="#main" className="skip-link">Skip to content</a>
         <AuthProvider>
-          {children}
+          <ToastProvider>{children}</ToastProvider>
+          <Spotlight />
+          <CommandPalette />
         </AuthProvider>
       </body>
     </html>

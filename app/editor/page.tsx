@@ -1,501 +1,333 @@
 'use client'
 
-import { useState, FormEvent, useEffect, useRef, Suspense } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
 import { useAuth } from '../context/AuthContext'
-import { usePosts, CATEGORY_OPTIONS, type DraftPost } from '../hooks/usePosts'
-import AppHeader from '../components/AppHeader'
+import { usePosts, CATEGORY_OPTIONS } from '../hooks/usePosts'
+import SiteHeader from '../components/SiteHeader'
+import ArticleBody from '../components/ArticleBody'
+import { useToast } from '../components/Toast'
+import { blocksToMarkdown, countWords, parseMarkdownToBlocks, safeUrl } from '../utils/markdown'
 
-const C = {
-  bg:      '#F7F7F7',
-  surface: '#FFFFFF',
-  dark:    '#111111',
-  muted:   '#6B6B6B',
-  accent:  '#FF6A00',
-  accentD: 'rgba(255,106,0,0.09)',
-  border:  '#DCDCDC',
-  error:   '#D93025',
+const PREDICT_URL = 'https://blogengine-zovn.onrender.com/predict'
+const DRAFT_KEY = 'blogram_draft'
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+type Draft = { title: string; excerpt: string; content: string; category: string; thumbnail: string; tags: string; featured: boolean }
+
+function readDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY)
+    return raw ? (JSON.parse(raw) as Draft) : null
+  } catch { return null }
 }
 
-const inputStyle = (hasError?: boolean): React.CSSProperties => ({
-  width: '100%',
-  padding: '10px 14px',
-  fontSize: 13,
-  color: C.dark,
-  background: hasError ? '#fff5f5' : C.surface,
-  border: `1.5px solid ${hasError ? C.error : C.border}`,
-  borderRadius: 8,
-  outline: 'none',
-  fontFamily: 'inherit',
-  transition: 'border-color .18s, background .18s',
-  boxSizing: 'border-box' as const,
-})
+const TOOLS: { label: string; before: string; after?: string; title: string }[] = [
+  { label: 'H', before: '## ', title: 'Heading' },
+  { label: 'B', before: '**', after: '**', title: 'Bold' },
+  { label: 'I', before: '_', after: '_', title: 'Italic' },
+  { label: '•', before: '- ', title: 'Bulleted list' },
+  { label: '1.', before: '1. ', title: 'Numbered list' },
+  { label: '❝', before: '> ', title: 'Quote' },
+  { label: '</>', before: '`', after: '`', title: 'Inline code' },
+  { label: '🔗', before: '[', after: '](https://)', title: 'Link' },
+]
 
-const labelStyle: React.CSSProperties = {
-  fontSize: 10, fontWeight: 700, letterSpacing: '0.14em',
-  textTransform: 'uppercase', color: C.muted,
-  display: 'block', marginBottom: 8,
-}
-
-function SideCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: 20 }}>
-      <p style={{ ...labelStyle, marginBottom: 14, color: C.muted }}>{title}</p>
-      {children}
-    </div>
-  )
-}
+type StepState = 'pending' | 'active' | 'done'
+type Run = { steps: { label: string; detail: string; state: StepState }[]; finished: boolean; slug?: string }
 
 function EditorContent() {
-  const router      = useRouter()
-  const searchParams = useSearchParams()
-  const editSlug    = searchParams.get('edit')
-  const { user, loading: authLoading } = useAuth()
-  const { posts, addPost, updatePost, hydrated } = usePosts()
+  const router = useRouter()
+  const toast = useToast()
+  const editSlug = useSearchParams().get('edit')
+  const { user, loading } = useAuth()
+  const { posts, hydrated, addPost, updatePost } = usePosts()
 
-  const [title, setTitle]           = useState('')
-  const [excerpt, setExcerpt]       = useState('')
-  const [content, setContent]       = useState('')
-  const [category, setCategory]     = useState('')
-  const [categoryColor, setCategoryColor] = useState('violet')
-  const [thumbnail, setThumbnail]   = useState('')
-  const [tagsInput, setTagsInput]   = useState('')
-  const [featured, setFeatured]     = useState(false)
-  const [saving, setSaving]         = useState(false)
-  const [saved, setSaved]           = useState(false)
-  const [errors, setErrors]         = useState<Record<string, string>>({})
+  const [title, setTitle] = useState('')
+  const [excerpt, setExcerpt] = useState('')
+  const [content, setContent] = useState('')
+  const [category, setCategory] = useState('')
+  const [thumbnail, setThumbnail] = useState('')
+  const [tags, setTags] = useState('')
+  const [featured, setFeatured] = useState(false)
+  const [tab, setTab] = useState<'write' | 'preview'>('write')
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [predicting, setPredicting] = useState(false)
   const [predictError, setPredictError] = useState('')
-  const titleRef   = useRef<HTMLInputElement>(null)
-  const contentRef = useRef<HTMLTextAreaElement>(null)
+  const [savedAt, setSavedAt] = useState('')
+  const [run, setRun] = useState<Run | null>(null)
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(() => (editSlug ? null : readDraft()))
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
 
-  function insertFormatting(type: string) {
-    if (!contentRef.current) return
-    const ta = contentRef.current
-    const start = ta.selectionStart, end = ta.selectionEnd
-    const sel = content.slice(start, end)
-    let before = '', after = ''
-    switch (type) {
-      case 'Heading': before = '### '; break
-      case 'Bold':    before = '**'; after = '**'; break
-      case 'Italic':  before = '_';  after = '_';  break
-      case 'List':    before = '- '; break
-      case 'Code':    before = '`';  after = '`';  break
-      case 'Link':    before = '[';  after = '](https://)'; break
-    }
-    const newText = content.slice(0, start) + before + sel + after + content.slice(end)
-    setContent(newText)
-    setTimeout(() => { ta.focus(); ta.setSelectionRange(start + before.length, start + before.length + sel.length) }, 0)
-  }
+  useEffect(() => { if (!loading && !user) router.replace('/login') }, [loading, user, router])
 
-  useEffect(() => { if (!authLoading && !user) router.replace('/login') }, [authLoading, user, router])
+  // Load an existing post into the form (once per slug)
   useEffect(() => {
-    if (!editSlug || !hydrated) return
+    if (!editSlug || !hydrated || loadedFor === editSlug) return
     const post = posts.find(p => p.slug === editSlug)
     if (!post) return
     /* eslint-disable react-hooks/set-state-in-effect */
+    setLoadedFor(editSlug)
     setTitle(post.title); setExcerpt(post.excerpt)
-    setContent(post.body?.map(b => ('text' in b ? b.text : '')).join('\n\n') ?? '')
-    setCategory(post.category); setCategoryColor(post.categoryColor)
-    setThumbnail(post.thumbnail ?? ''); setTagsInput((post.tags ?? []).join(', '))
-    setFeatured(post.featured ?? false)
+    setContent(blocksToMarkdown(post.body))
+    setCategory(post.category); setThumbnail(post.thumbnail ?? '')
+    setTags((post.tags ?? []).join(', ')); setFeatured(!!post.featured)
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [editSlug, hydrated, posts])
-  useEffect(() => { titleRef.current?.focus() }, [])
+  }, [editSlug, hydrated, posts, loadedFor])
+
+  // Autosave new-post drafts
+  useEffect(() => {
+    if (editSlug || pendingDraft || run) return
+    if (!title && !excerpt && !content) return
+    const id = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, excerpt, content, category, thumbnail, tags, featured } satisfies Draft))
+        setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+      } catch { /* quota */ }
+    }, 700)
+    return () => clearTimeout(id)
+  }, [editSlug, pendingDraft, run, title, excerpt, content, category, thumbnail, tags, featured])
+
+  const words = countWords(content)
+  const previewBlocks = useMemo(() => parseMarkdownToBlocks(content), [content])
+  const owned = !editSlug || (() => {
+    const p = posts.find(x => x.slug === editSlug)
+    return !p || !user || (p.author.id !== undefined ? p.author.id === user.id : p.author.name === user.name)
+  })()
+
+  function restoreDraft() {
+    if (!pendingDraft) return
+    setTitle(pendingDraft.title); setExcerpt(pendingDraft.excerpt); setContent(pendingDraft.content)
+    setCategory(pendingDraft.category); setThumbnail(pendingDraft.thumbnail)
+    setTags(pendingDraft.tags); setFeatured(pendingDraft.featured)
+    setPendingDraft(null)
+  }
+  function discardDraft() {
+    try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
+    setPendingDraft(null)
+  }
+
+  function format(t: (typeof TOOLS)[number]) {
+    const ta = textarea.current
+    if (!ta) return
+    const { selectionStart: s, selectionEnd: e } = ta
+    setContent(content.slice(0, s) + t.before + content.slice(s, e) + (t.after ?? '') + content.slice(e))
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(s + t.before.length, e + t.before.length) })
+  }
 
   async function predictCategory() {
-  if (!title.trim() && !excerpt.trim()) {
-    setPredictError('Add a title or summary first.')
-    return
+    if (!title.trim() && !excerpt.trim()) return setPredictError('Add a title or summary first.')
+    setPredicting(true); setPredictError('')
+    try {
+      const res = await fetch(PREDICT_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), description: excerpt.trim() }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!res.ok) throw new Error(`Prediction service returned ${res.status}`)
+      const data = await res.json()
+      if (!data.prediction) throw new Error('No category returned')
+      setCategory(String(data.prediction))
+    } catch (err) {
+      setPredictError((err instanceof Error && err.name === 'TimeoutError')
+        ? 'The prediction service is waking up. Try again in a moment, or pick a category yourself.'
+        : 'Could not reach the prediction service. You can pick a category yourself.')
+    } finally { setPredicting(false) }
   }
 
-  setPredicting(true)
-  setPredictError('')
-
-  try {
-    const res = await fetch('https://blogengine-zovn.onrender.com/predict', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: title.trim(),
-        description: excerpt.trim()
-      }),
-    })
-
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-
-    const data = await res.json()
-
-    console.log("API Response:", data) // 🔥 DEBUG
-
-    const predicted: string = data.prediction ?? ''
-
-    if (!predicted) throw new Error('No category returned')
-
-    const match = CATEGORY_OPTIONS.find(
-      c => c.label.toLowerCase() === predicted.toLowerCase()
-    )
-
-    setCategory(predicted)
-    setCategoryColor(match?.color ?? 'violet')
-
-  } catch (err) {
-    setPredictError(err instanceof Error ? err.message : 'Prediction failed')
-  } finally {
-    setPredicting(false)
-  }
-}
-
-  function validate(): boolean {
+  function validate() {
     const e: Record<string, string> = {}
-    if (!title.trim()) e.title = 'Title is required'
-    else if (title.trim().length < 5) e.title = 'At least 5 characters'
-    if (!excerpt.trim()) e.excerpt = 'Summary is required'
-    else if (excerpt.trim().length < 20) e.excerpt = 'At least 20 characters'
-    if (!content.trim()) e.content = 'Content is required'
+    if (title.trim().length < 5) e.title = 'Give it a title of at least 5 characters.'
+    if (excerpt.trim().length < 20) e.excerpt = 'Summary needs at least 20 characters.'
+    if (!content.trim()) e.content = 'The post body is empty.'
+    if (!category) e.category = 'Choose or predict a category.'
+    if (thumbnail.trim() && !safeUrl(thumbnail, { allowMailto: false })) e.thumbnail = 'Use an http(s) image URL.'
     setErrors(e)
     return Object.keys(e).length === 0
   }
 
-  async function handlePublish(e: FormEvent) {
-    e.preventDefault()
-    if (!validate()) return
-    setSaving(true)
-    await new Promise(r => setTimeout(r, 400))
-    const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean)
-    const draft: DraftPost = { title, excerpt, content, category, categoryColor, authorName: user?.name ?? 'Anonymous', featured, thumbnail: thumbnail || undefined, tags }
-    if (editSlug) { updatePost(editSlug, draft); setSaving(false); setSaved(true); setTimeout(() => router.push(`/blog/${editSlug}`), 800) }
-    else { const post = addPost(draft); setSaving(false); setSaved(true); setTimeout(() => router.push(`/blog/${post.slug}`), 800) }
+  /** Publish as a visible, step-by-step run. Every step does real work; the short pauses just keep the log readable. */
+  async function publish() {
+    if (!user || run) return
+    const labels = ['Validate post', 'Render content blocks', editSlug ? 'Write changes to library' : 'Save to library', 'Go live']
+    const next: Run = { steps: labels.map(label => ({ label, detail: '', state: 'pending' })), finished: false }
+    const set = (i: number, state: StepState, detail = '') => {
+      next.steps = next.steps.map((s, n) => (n === i ? { ...s, state, detail: detail || s.detail } : s))
+      setRun({ ...next })
+    }
+    set(0, 'active')
+    await sleep(280)
+    if (!validate()) { setRun(null); toast('Fix the highlighted fields first'); return }
+    set(0, 'done', 'all fields valid')
+
+    set(1, 'active'); await sleep(280)
+    const blocks = parseMarkdownToBlocks(content)
+    set(1, 'done', `${blocks.length} blocks · ${words} words`)
+
+    set(2, 'active'); await sleep(280)
+    const draft = {
+      title, excerpt, content, category,
+      categoryColor: CATEGORY_OPTIONS.find(c => c.label.toLowerCase() === category.toLowerCase())?.color ?? 'violet',
+      featured, authorName: user.name, authorId: user.id,
+      thumbnail: thumbnail.trim() || undefined,
+      tags: tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 8),
+    }
+    let slug: string
+    if (editSlug) { updatePost(editSlug, draft); slug = editSlug }
+    else { slug = addPost(draft).slug; try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ } }
+    set(2, 'done', `${draft.tags.length} tags · ${category}`)
+
+    set(3, 'active'); await sleep(320)
+    set(3, 'done', `/blog/${slug.slice(0, 28)}${slug.length > 28 ? '…' : ''}`)
+    setRun({ ...next, finished: true, slug })
+    await sleep(900)
+    router.push(`/blog/${slug}`)
   }
 
-  async function handleSaveDraft(e: FormEvent) {
-    e.preventDefault()
-    if (!title.trim()) { setErrors({ title: 'Title is required to save a draft' }); return }
-    setSaving(true)
-    await new Promise(r => setTimeout(r, 400))
-    const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean)
-    const draft: DraftPost = { title, excerpt: excerpt || 'Draft — no summary yet.', content, category, categoryColor, authorName: user?.name ?? 'Anonymous', featured, thumbnail: thumbnail || undefined, tags }
-    if (!editSlug) addPost(draft)
-    setSaving(false); setSaved(true); setTimeout(() => setSaved(false), 2000)
+  if (loading || !user) return <><SiteHeader /><main id="main" /></>
+  if (!owned) {
+    return <><SiteHeader /><main id="main" className="wrap-narrow" style={{ paddingTop: 96, paddingBottom: 96, textAlign: 'center' }}>
+      <h1 style={{ fontSize: 36 }}>Access denied.</h1><p className="muted">You can only edit your own posts.</p>
+    </main></>
   }
 
-  if (authLoading || !user) return null
-
-  const isEdit = !!editSlug
+  const categoryOptions = CATEGORY_OPTIONS.some(c => c.label === category) || !category ? CATEGORY_OPTIONS : [...CATEGORY_OPTIONS, { label: category, color: 'violet' }]
+  const progress = run ? Math.round((run.steps.filter(s => s.state === 'done').length / run.steps.length) * 100) : 0
 
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', flexDirection: 'column', fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}>
-      <AppHeader />
+    <>
+      <SiteHeader />
+      <main id="main" className="wrap studio" style={{ paddingTop: 28 }}>
+        <div className="studio-top">
+          <div>
+            <p className="eyebrow">{editSlug ? 'Editing' : 'Studio'}</p>
+            <h1 style={{ fontSize: 'clamp(28px,4vw,40px)', marginTop: 6 }}>{editSlug ? 'Edit post' : 'New post'}</h1>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="mono faint" style={{ fontSize: 12 }}>
+              {!editSlug && (savedAt ? <><span className="status-dot" /> autosaved {savedAt}</> : 'draft not saved yet')}
+            </span>
+            <button className="btn btn-primary" onClick={publish} disabled={!!run} title="Cmd/Ctrl + Enter">
+              {editSlug ? 'Save changes' : 'Publish'} <span className="kbd" style={{ background: 'rgba(0,0,0,.15)', color: 'inherit', borderColor: 'rgba(0,0,0,.25)' }}>⌘↵</span>
+            </button>
+          </div>
+        </div>
 
-      {/* Sub-bar */}
-      <div style={{ position: 'sticky', top: 56, zIndex: 40, background: 'rgba(247,247,247,0.95)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderBottom: `1px solid ${C.border}` }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 clamp(16px,3vw,40px)', height: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Link href="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: C.muted, textDecoration: 'none', transition: 'color .18s' }}
-              onMouseEnter={e => (e.currentTarget.style.color = C.dark)}
-              onMouseLeave={e => (e.currentTarget.style.color = C.muted)}>
-              <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-              </svg>
-              Feed
-            </Link>
-            <span style={{ width: 1, height: 14, background: C.border }} />
-            <span style={{ fontSize: 11, fontWeight: 700, color: C.dark, letterSpacing: '0.06em' }}>
-              {isEdit ? 'Edit Post' : 'New Post'}
+        {pendingDraft && (
+          <div className="callout" role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', margin: '16px 0' }}>
+            <span>Unpublished draft found{pendingDraft.title ? <>: <b>{pendingDraft.title}</b></> : ''}.</span>
+            <span style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-primary btn-sm" onClick={restoreDraft}>Restore</button>
+              <button className="btn btn-line btn-sm" onClick={discardDraft}>Discard</button>
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {saved && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#2E8B57', fontWeight: 600 }}>
-                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 13l4 4L19 7" />
-                </svg>
-                Saved
+        )}
+
+        <div className="field" style={{ marginTop: 20 }}>
+          <label className="label" htmlFor="title">Title</label>
+          <input id="title" className={`input title-input${errors.title ? ' invalid' : ''}`}
+            value={title} onChange={e => setTitle(e.target.value)} maxLength={140} placeholder="A headline worth clicking" />
+          {errors.title && <span className="error-text" role="alert">{errors.title}</span>}
+        </div>
+        <div className="field" style={{ marginTop: 14 }}>
+          <label className="label" htmlFor="excerpt">Summary <span className="faint" style={{ textTransform: 'none', letterSpacing: 0 }}>· {excerpt.length}/320 · also feeds the category model</span></label>
+          <textarea id="excerpt" className={`textarea${errors.excerpt ? ' invalid' : ''}`} style={{ minHeight: 76 }}
+            value={excerpt} onChange={e => setExcerpt(e.target.value)} maxLength={320} placeholder="One or two sentences that sell the post." />
+          {errors.excerpt && <span className="error-text" role="alert">{errors.excerpt}</span>}
+        </div>
+
+        <div className="settings-grid">
+          <div className="panel field" style={{ gap: 9 }}>
+            <label className="label" htmlFor="category">Category</label>
+            <select id="category" className="select" value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="">Select…</option>
+              {categoryOptions.map(c => <option key={c.label}>{c.label}</option>)}
+            </select>
+            <button type="button" className="btn btn-line btn-sm" onClick={predictCategory} disabled={predicting}>
+              {predicting ? 'Scanning…' : category ? '✦ Re-predict with AI' : '✦ Predict with AI'}
+            </button>
+            {predicting && <div className="scan-bar" aria-hidden="true" />}
+            {predictError && <span className="error-text" role="alert">{predictError}</span>}
+            {errors.category && <span className="error-text" role="alert">{errors.category}</span>}
+          </div>
+          <div className="panel field">
+            <label className="label" htmlFor="tags">Tags</label>
+            <input id="tags" className="input" value={tags} onChange={e => setTags(e.target.value)} placeholder="react, performance, hooks" />
+            <span className="hint">Comma-separated, up to 8.</span>
+          </div>
+          <div className="panel field">
+            <label className="label" htmlFor="thumb">Cover image URL</label>
+            <input id="thumb" className={`input${errors.thumbnail ? ' invalid' : ''}`} value={thumbnail} onChange={e => setThumbnail(e.target.value)} placeholder="https://…" />
+            {errors.thumbnail && <span className="error-text" role="alert">{errors.thumbnail}</span>}
+          </div>
+          <label className="panel" style={{ display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer' }}>
+            <input type="checkbox" checked={featured} onChange={e => setFeatured(e.target.checked)} style={{ accentColor: 'var(--accent)', width: 18, height: 18 }} />
+            <span><span className="label" style={{ color: 'var(--ink)' }}>Feature this post</span><br /><span className="hint">Pinned as the feed hero.</span></span>
+          </label>
+        </div>
+
+        {/* Split studio: editor | live preview (tabs below 1100px) */}
+        <div className="studio-tabs" role="tablist" aria-label="Editor mode">
+          {(['write', 'preview'] as const).map(t => (
+            <button key={t} role="tab" aria-selected={tab === t} className={`chip${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>{t === 'write' ? 'Write' : 'Preview'}</button>
+          ))}
+        </div>
+        <div className="studio-split hud" data-tab={tab}>
+          <section className="pane pane-edit" aria-label="Markdown editor">
+            <div className="pane-head mono"><span>editor · markdown</span><span>{words} words</span></div>
+            <div role="toolbar" aria-label="Formatting" className="toolbar">
+              {TOOLS.map(t => (
+                <button key={t.title} type="button" className="tool" title={t.title} aria-label={t.title} onClick={() => format(t)}>{t.label}</button>
+              ))}
+            </div>
+            <textarea ref={textarea} className={`code-area${errors.content ? ' invalid' : ''}`} aria-label="Post body" spellCheck
+              value={content} onChange={e => setContent(e.target.value)}
+              onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); publish() } }}
+              placeholder={'## A heading\n\nWrite in Markdown.\n\n```ts\n// fenced code gets a terminal window\n```\n\n> tip: callouts look like this\n\n![alt text](https://…)'} />
+            {errors.content && <span className="error-text" role="alert" style={{ padding: '0 16px 12px' }}>{errors.content}</span>}
+          </section>
+          <section className="pane pane-preview" aria-label="Live preview">
+            <div className="pane-head mono"><span>live preview</span><span>{Math.max(1, Math.round(words / 200))} min read</span></div>
+            <div className="render">
+              {previewBlocks.length ? <ArticleBody blocks={previewBlocks} /> : <p className="faint mono" style={{ fontSize: 13 }}>&gt; waiting for input…</p>}
+            </div>
+          </section>
+        </div>
+        <p className="mono faint" style={{ fontSize: 11, marginTop: 10, letterSpacing: '0.06em' }}>
+          {words} WORDS · {content.length} CHARS · {content ? content.split('\n').length : 0} LINES
+        </p>
+      </main>
+
+      {run && (
+        <div className="palette-overlay" role="dialog" aria-modal="true" aria-label="Publishing">
+          <div className="palette run-log">
+            <div className="palette-input" style={{ justifyContent: 'space-between' }}>
+              <span className="mono" style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                {run.finished ? '● live' : '◌ publishing'}
               </span>
-            )}
-            <button type="button" onClick={handleSaveDraft} disabled={saving}
-              style={{ border: `1.5px solid ${C.border}`, borderRadius: 7, padding: '6px 14px', fontSize: 11, fontWeight: 700, color: C.muted, background: 'transparent', cursor: saving ? 'not-allowed' : 'pointer', transition: 'border-color .18s, color .18s', fontFamily: 'inherit', opacity: saving ? 0.5 : 1 }}
-              onMouseEnter={e => { if (!saving) { e.currentTarget.style.borderColor = C.dark; e.currentTarget.style.color = C.dark } }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.muted }}>
-              Save Draft
-            </button>
-            <button type="submit" form="editor-form" disabled={saving}
-              style={{ border: 'none', borderRadius: 7, padding: '6px 18px', fontSize: 11, fontWeight: 700, color: '#fff', background: saving ? '#555' : C.dark, cursor: saving ? 'not-allowed' : 'pointer', transition: 'background .18s, transform .15s', fontFamily: 'inherit', opacity: saving ? 0.7 : 1 }}
-              onMouseEnter={e => { if (!saving) { e.currentTarget.style.background = '#2a2a2a'; e.currentTarget.style.transform = 'translateY(-1px)' } }}
-              onMouseLeave={e => { if (!saving) { e.currentTarget.style.background = C.dark; e.currentTarget.style.transform = 'none' } }}>
-              {saving ? 'Publishing…' : isEdit ? 'Update Post' : 'Publish'}
-            </button>
+              <span className="mono faint" style={{ fontSize: 12 }}>{progress}%</span>
+            </div>
+            <div className="run-bar"><span style={{ width: `${progress}%` }} /></div>
+            <ol className="run-steps">
+              {run.steps.map((s, i) => (
+                <li key={i} data-state={s.state}>
+                  <span className="run-icon" aria-hidden="true">{s.state === 'done' ? '✓' : s.state === 'active' ? '' : '○'}</span>
+                  <span>{s.label}</span>
+                  <span className="mono faint run-detail">{s.detail}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mono faint" style={{ padding: '0 18px 16px', fontSize: 12 }} aria-live="polite">
+              {run.finished ? 'Done — redirecting to your post…' : 'Hold tight…'}
+            </p>
           </div>
         </div>
-      </div>
-
-      <form id="editor-form" onSubmit={handlePublish} noValidate>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: 'clamp(24px,4vw,40px) clamp(16px,3vw,40px)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 24 }} className="editor-layout">
-
-            {/* ── Main editor column ── */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-
-              {/* Title */}
-              <div style={{ background: C.surface, border: `1px solid ${errors.title ? C.error : C.border}`, borderRadius: 10, padding: '4px 20px 20px', transition: 'border-color .18s' }}>
-                <input
-                  id="editor-title"
-                  ref={titleRef}
-                  type="text"
-                  value={title}
-                  onChange={e => { setTitle(e.target.value); setErrors(prev => ({ ...prev, title: '' })) }}
-                  placeholder="Post title…"
-                  style={{
-                    width: '100%', border: 'none', background: 'transparent', outline: 'none',
-                    fontSize: 'clamp(22px,3.5vw,34px)', fontWeight: 800, letterSpacing: '-0.03em',
-                    color: C.dark, paddingTop: 20, paddingBottom: 4,
-                    fontFamily: 'inherit', caretColor: C.accent,
-                    boxSizing: 'border-box',
-                  }}
-                />
-                {errors.title && <p style={{ fontSize: 11, color: C.error, fontWeight: 500, marginTop: 4 }}>{errors.title}</p>}
-              </div>
-
-              {/* Summary */}
-              <div>
-                <label htmlFor="editor-excerpt" style={labelStyle}>Summary</label>
-                <textarea
-                  id="editor-excerpt" rows={3} value={excerpt}
-                  onChange={e => { setExcerpt(e.target.value); setErrors(prev => ({ ...prev, excerpt: '' })) }}
-                  placeholder="A brief summary that appears on blog cards and search results…"
-                  style={{ ...inputStyle(!!errors.excerpt), resize: 'vertical', lineHeight: 1.7 }}
-                  onFocus={e => { e.currentTarget.style.borderColor = C.dark }}
-                  onBlur={e => { e.currentTarget.style.borderColor = errors.excerpt ? C.error : C.border }}
-                />
-                {errors.excerpt && <p style={{ fontSize: 11, color: C.error, fontWeight: 500, marginTop: 5 }}>{errors.excerpt}</p>}
-              </div>
-
-              {/* Content */}
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <label htmlFor="editor-content" style={{ ...labelStyle, marginBottom: 0 }}>Content</label>
-                  <span style={{ fontSize: 11, color: C.muted }}>{content.length} chars</span>
-                </div>
-                {/* Toolbar */}
-                <div style={{ display: 'flex', gap: 6, background: C.bg, border: `1.5px solid ${C.border}`, borderBottom: 'none', borderRadius: '8px 8px 0 0', padding: '8px 12px', flexWrap: 'wrap' }}>
-                  {['Heading', 'Bold', 'Italic', 'List', 'Code', 'Link'].map(t => (
-                    <button key={t} type="button"
-                      onMouseDown={e => { e.preventDefault(); insertFormatting(t) }}
-                      style={{
-                        fontSize: 11, fontWeight: 600, color: C.muted,
-                        border: `1px solid ${C.border}`, borderRadius: 5,
-                        padding: '3px 10px', background: C.surface,
-                        cursor: 'pointer', fontFamily: 'inherit',
-                        transition: 'border-color .15s, color .15s',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.borderColor = C.dark; e.currentTarget.style.color = C.dark }}
-                      onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.muted }}>
-                      {t}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  id="editor-content" ref={contentRef} rows={20} value={content}
-                  onChange={e => { setContent(e.target.value); setErrors(prev => ({ ...prev, content: '' })) }}
-                  placeholder="Write your full post here. Use Markdown-style formatting — ### for headings, **bold**, `code`, - for lists…"
-                  style={{
-                    ...inputStyle(!!errors.content),
-                    borderRadius: '0 0 8px 8px',
-                    resize: 'vertical', lineHeight: 1.8,
-                    fontFamily: "'Fira Code', 'Courier New', monospace",
-                    fontSize: 13,
-                  }}
-                  onFocus={e => { e.currentTarget.style.borderColor = C.dark }}
-                  onBlur={e => { e.currentTarget.style.borderColor = errors.content ? C.error : C.border }}
-                />
-                {errors.content && <p style={{ fontSize: 11, color: C.error, fontWeight: 500, marginTop: 5 }}>{errors.content}</p>}
-              </div>
-            </div>
-
-            {/* ── Sidebar ── */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-              {/* Publish settings */}
-              <SideCard title="Publish Settings">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: C.dark }}>Author</span>
-                    <span style={{ fontSize: 12, color: C.muted }}>{user.name}</span>
-                  </div>
-                  <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <p style={{ fontSize: 12, fontWeight: 700, color: C.dark, marginBottom: 2 }}>Featured</p>
-                      <p style={{ fontSize: 11, color: C.muted }}>Highlight on homepage</p>
-                    </div>
-                    <button type="button" role="switch" aria-checked={featured} onClick={() => setFeatured(f => !f)}
-                      style={{
-                        position: 'relative', width: 42, height: 24, borderRadius: 100,
-                        background: featured ? C.dark : C.border, border: 'none',
-                        cursor: 'pointer', transition: 'background .2s', flexShrink: 0,
-                      }}>
-                      <span style={{
-                        position: 'absolute', top: 3, left: featured ? 21 : 3,
-                        width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                        transition: 'left .2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                        display: 'block',
-                      }} />
-                    </button>
-                  </div>
-                </div>
-              </SideCard>
-
-              {/* Category — AI predicted */}
-              <SideCard title="Category">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <p style={{ fontSize: 11, color: C.muted, lineHeight: 1.6 }}>
-                    Click below to auto-detect the category from your title &amp; summary using AI.
-                  </p>
-
-                  {/* Predicted badge */}
-                  {category ? (
-                    <div style={{
-                      display: 'flex', alignItems: 'center', gap: 8,
-                      background: C.accentD, border: `1.5px solid ${C.accent}33`,
-                      borderRadius: 8, padding: '10px 14px',
-                    }}>
-                      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={C.accent} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                      </svg>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: C.accent, letterSpacing: '0.01em' }}>
-                        {category}
-                      </span>
-                    </div>
-                  ) : (
-                    <div style={{
-                      background: C.bg, border: `1.5px dashed ${C.border}`,
-                      borderRadius: 8, padding: '10px 14px',
-                      fontSize: 12, color: C.muted, textAlign: 'center',
-                    }}>
-                      Not predicted yet
-                    </div>
-                  )}
-
-                  {/* Predict button */}
-                  <button
-                    id="predict-category-btn"
-                    type="button"
-                    onClick={predictCategory}
-                    disabled={predicting}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      width: '100%', border: 'none', borderRadius: 8,
-                      padding: '9px 14px', fontSize: 11, fontWeight: 700,
-                      color: '#fff', background: predicting ? '#888' : C.dark,
-                      cursor: predicting ? 'not-allowed' : 'pointer',
-                      transition: 'background .18s, transform .15s',
-                      fontFamily: 'inherit', opacity: predicting ? 0.7 : 1,
-                    }}
-                    onMouseEnter={e => { if (!predicting) { e.currentTarget.style.background = C.accent; e.currentTarget.style.transform = 'translateY(-1px)' } }}
-                    onMouseLeave={e => { if (!predicting) { e.currentTarget.style.background = C.dark; e.currentTarget.style.transform = 'none' } }}
-                  >
-                    {predicting ? (
-                      <>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"
-                          style={{ animation: 'spin 1s linear infinite' }}>
-                          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                        </svg>
-                        Predicting…
-                      </>
-                    ) : (
-                      <>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                        </svg>
-                        {category ? 'Re-predict Category' : 'Predict Category'}
-                      </>
-                    )}
-                  </button>
-
-                  {predictError && (
-                    <p style={{ fontSize: 11, color: C.error, fontWeight: 500 }}>{predictError}</p>
-                  )}
-                </div>
-              </SideCard>
-
-              {/* Thumbnail */}
-              <SideCard title="Thumbnail URL">
-                <input
-                  id="editor-thumbnail" type="url" value={thumbnail}
-                  onChange={e => setThumbnail(e.target.value)}
-                  placeholder="https://example.com/image.jpg"
-                  style={inputStyle()}
-                  onFocus={e => (e.currentTarget.style.borderColor = C.dark)}
-                  onBlur={e => (e.currentTarget.style.borderColor = C.border)}
-                />
-                {thumbnail && (
-                  <div style={{ marginTop: 10, borderRadius: 7, overflow: 'hidden', border: `1px solid ${C.border}` }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={thumbnail} alt="Preview" style={{ width: '100%', height: 100, objectFit: 'cover', display: 'block' }}
-                      onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                  </div>
-                )}
-              </SideCard>
-
-              {/* Tags */}
-              <SideCard title="Tags">
-                <input
-                  id="editor-tags" type="text" value={tagsInput}
-                  onChange={e => setTagsInput(e.target.value)}
-                  placeholder="React, TypeScript, UX"
-                  style={inputStyle()}
-                  onFocus={e => (e.currentTarget.style.borderColor = C.dark)}
-                  onBlur={e => (e.currentTarget.style.borderColor = C.border)}
-                />
-                <p style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>Comma-separated</p>
-                {tagsInput && (
-                  <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {tagsInput.split(',').map(t => t.trim()).filter(Boolean).map(tag => (
-                      <span key={tag} style={{ fontSize: 11, fontWeight: 500, color: C.accent, background: C.accentD, padding: '3px 9px', borderRadius: 100 }}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </SideCard>
-
-              {/* Cancel (edit mode) */}
-              {isEdit && (
-                <SideCard title="Danger Zone">
-                  <Link href="/dashboard" style={{
-                    display: 'block', textAlign: 'center', border: `1.5px solid ${C.border}`,
-                    borderRadius: 8, padding: '10px', fontSize: 12, fontWeight: 600,
-                    color: C.muted, textDecoration: 'none',
-                    transition: 'border-color .18s, color .18s',
-                  }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = C.dark; e.currentTarget.style.color = C.dark }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.muted }}>
-                    Cancel &amp; Go Back
-                  </Link>
-                </SideCard>
-              )}
-            </div>
-          </div>
-        </div>
-      </form>
-
-      <style jsx global>{`
-        @media (max-width: 768px) {
-          .editor-layout { grid-template-columns: 1fr !important; }
-        }
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to   { transform: rotate(360deg); }
-        }
-      `}</style>
-    </div>
+      )}
+    </>
   )
 }
 
 export default function EditorPage() {
-  return (
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#F7F7F7' }} />}>
-      <EditorContent />
-    </Suspense>
-  )
+  return <Suspense fallback={null}><EditorContent /></Suspense>
 }

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { posts as seedPosts, type Post, type Comment } from '../data/posts'
-import { parseMarkdownToBlocks } from '../utils/markdown'
+import { parseMarkdownToBlocks, countWords } from '../utils/markdown'
+import { initialsOf, colorFor } from '../utils/author'
 
 // ── Helpers ──────────────────────────────────────────────────
 const STORAGE_KEY = 'blogspace_posts'
@@ -17,8 +18,8 @@ function slugify(title: string): string {
     .slice(0, 64)
 }
 
-function estimateReadTime(excerpt: string): string {
-  const words = excerpt.trim().split(/\s+/).length
+function estimateReadTime(draft: Pick<DraftPost, 'excerpt' | 'content'>): string {
+  const words = countWords(draft.content ?? '') || countWords(draft.excerpt)
   const minutes = Math.max(1, Math.round(words / 200))
   return `${minutes} min read`
 }
@@ -59,6 +60,7 @@ export type DraftPost = {
   category: string
   categoryColor: string
   authorName: string
+  authorId?: number
   featured: boolean
   thumbnail?: string
   tags?: string[]
@@ -91,19 +93,14 @@ export function usePosts() {
   }, [posts, hydrated])
 
   const addPost = useCallback((draft: DraftPost) => {
-    const initials = draft.authorName
-      .trim()
-      .split(' ')
-      .map((w) => w[0]?.toUpperCase() ?? '')
-      .slice(0, 2)
-      .join('')
+    const authorName = draft.authorName.trim() || 'Anonymous'
 
     const newPost: Post = {
       slug: `${slugify(draft.title)}-${Date.now()}`,
       title: draft.title.trim(),
       excerpt: draft.excerpt.trim(),
       date: todayLabel(),
-      readTime: estimateReadTime(draft.excerpt),
+      readTime: estimateReadTime(draft),
       category: draft.category,
       categoryColor: draft.categoryColor,
       featured: draft.featured,
@@ -113,9 +110,10 @@ export function usePosts() {
       views: 0,
       comments: [],
       author: {
-        name: draft.authorName.trim() || 'Anonymous',
-        initials: initials || 'AN',
-        avatarColor: 'from-neutral-600 to-neutral-800',
+        id: draft.authorId,
+        name: authorName,
+        initials: initialsOf(authorName),
+        avatarColor: colorFor(authorName),
       },
       body: draft.content ? parseMarkdownToBlocks(draft.content) : undefined,
     }
@@ -127,12 +125,6 @@ export function usePosts() {
     setPosts((prev) =>
       prev.map((p) => {
         if (p.slug !== slug) return p
-        const initials = draft.authorName
-          .trim()
-          .split(' ')
-          .map((w) => w[0]?.toUpperCase() ?? '')
-          .slice(0, 2)
-          .join('')
         return {
           ...p,
           title: draft.title.trim(),
@@ -140,15 +132,11 @@ export function usePosts() {
           category: draft.category,
           categoryColor: draft.categoryColor,
           featured: draft.featured,
-          readTime: estimateReadTime(draft.excerpt),
+          readTime: estimateReadTime(draft),
           thumbnail: draft.thumbnail ?? p.thumbnail,
           tags: draft.tags ?? p.tags,
           body: draft.content ? parseMarkdownToBlocks(draft.content) : p.body,
-          author: {
-            name: draft.authorName.trim() || p.author.name,
-            initials: initials || p.author.initials,
-            avatarColor: p.author.avatarColor,
-          },
+          author: p.author,
         }
       })
     )
