@@ -337,3 +337,13 @@ main { flex: 1; }
 
 .show-sm-only { display: none; }
 @media (max-width: 720px) { .show-sm-only { display: inline; } }
+
+/* Reader layout: [toc | article | spacer] — TOC hides below 1024px */
+.article-grid { display: grid; grid-template-columns: 1fr; max-width: 1180px; }
+.toc-col { display: none; }
+@media (min-width: 1024px) {
+  .article-grid { grid-template-columns: 1fr minmax(0, 720px) 1fr; gap: 40px; }
+  .toc-col { display: block; }
+  .toc-sticky { position: sticky; top: 96px; max-width: 220px; margin-left: auto; }
+}
+@media (max-width: 1023px) { .article-grid > article { max-width: 720px; margin: 0 auto; width: 100%; } }
