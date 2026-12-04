@@ -389,4 +389,224 @@ sequenceDiagram
 | Draft (new post) | `localStorage` | `blogram_draft` | Autosaved; cleared on publish |
 | Theme | `localStorage` | `blogram_theme` | `light` or `dark`; unset means dark |
 
-<!-- REST-SECTIONS -->
+## 5. Tech stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router, Turbopack), React 19, TypeScript 5 |
+| Styling | Tailwind CSS 4 import + hand-written design tokens and component classes in `globals.css` |
+| Fonts | Space Grotesk (display), Inter (body), JetBrains Mono (labels and code) via `next/font` |
+| State | React Context (auth), custom hooks, `useSyncExternalStore` (theme, bookmarks, reduced-motion) |
+| Backend | Flask 3.1, Flask-JWT-Extended, Flask-CORS |
+| Database | SQLite (users) |
+| ML | Remote TF-IDF + SVM classifier (separate Render microservice) |
+| Tooling | ESLint 9, Flake8, Docker (multi-stage, Node 22 Alpine), GitHub Actions |
+
+---
+
+## 6. Design system
+
+The theme is called **Neon Terminal**: a mission-control canvas lit by two light sources. It is implemented entirely as CSS custom properties in [`app/globals.css`](app/globals.css); components never hard-code colours.
+
+**Palette** (dark is the default; light is opt-in)
+
+| Token | Dark | Light | Role |
+|---|---|---|---|
+| `--bg` | `#07080c` | `#eef1f6` | Page canvas |
+| `--surface` / `--surface-2` | `#0d1017` / `#151a25` | `#ffffff` / `#e5e9f1` | Panels, inputs |
+| `--ink` | `#eef1f6` | `#0b0f1a` | Primary text |
+| `--accent` | `#ff6a00` | `#e85d00` | Primary action — electric orange |
+| `--accent-2` | `#22d3ee` | `#0e7490` | Secondary light — cyan |
+| `--ok` / `--danger` | `#34d399` / `#ff6b6b` | `#0f8a5f` / `#c62828` | Status |
+
+**Signature effects**
+- **Grid + aurora background:** a single fixed layer with a faint engineering grid and radial orange/cyan glows.
+- **Glass panels:** translucent surfaces with backdrop blur.
+- **HUD corner brackets** (`.hud`) that grow on hover, and a **pointer-tracking spotlight** (`.spot`).
+- **Glow buttons:** the primary button emits an orange halo.
+- **Mono labels:** eyebrows, meta lines and form labels use JetBrains Mono, uppercase, with a `//` prefix.
+- **Terminal windows** for code, with traffic-light chrome and a copy button.
+
+**Accessibility**
+- Measured WCAG contrast ratios (AA needs 4.5:1): **dark** — secondary text 8.8:1, tertiary text 5.3:1, orange text 8.5:1, button label 6.9:1. **Light** — secondary text 7.1:1, tertiary text 5.1:1, orange text 5.2:1, button label 5.7:1, cyan links 4.7:1.
+- Skip link, labelled controls, visible focus rings, `aria-live` result counts, ARIA combobox for the palette.
+- `prefers-reduced-motion` disables animation, and the landing demo renders statically.
+
+---
+
+## 7. Getting started
+
+**Prerequisites:** Node.js ≥ 20, Python ≥ 3.10 (for the local backend), Docker (optional).
+
+```bash
+git clone https://github.com/Meghana0955/Blog.git
+cd Blog
+```
+
+### Frontend
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+```
+
+### Backend (optional — only needed to run your own API)
+
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python app.py                   # http://localhost:5001
+```
+
+Point the frontend at it:
+
+```bash
+echo "NEXT_PUBLIC_API_URL=http://localhost:5001" > .env.local
+```
+
+If `NEXT_PUBLIC_API_URL` is unset the app falls back to the hosted backend from the upstream project. When running your own backend, set `CORS_ORIGINS` to include your frontend's origin (for example `http://localhost:3000`).
+
+### Environment variables
+
+Copy `.env.example` to `.env.local` and adjust.
+
+| Variable | Used by | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | frontend | Base URL of the Flask backend |
+| `JWT_SECRET_KEY` | backend | Token signing secret. **Set this in production** — the built-in default is public, and the backend logs a warning if you leave it |
+| `CORS_ORIGINS` | backend | Comma-separated origins allowed to call the API |
+| `PORT` | backend | Port to listen on (default `5001`) |
+| `FLASK_ENV` | backend | `development` enables debug mode |
+
+### Scripts
+
+```bash
+npm run dev      # development server
+npm run build    # production build
+npm run start    # serve the production build
+npm run lint     # ESLint over app/
+```
+
+### Docker
+
+```bash
+docker build -t blogram .
+docker run -p 3000:3000 blogram
+```
+
+---
+
+## 8. Project structure
+
+```
+app/
+├── page.tsx              Landing: hero, live composer demo, pipeline, capabilities
+├── dashboard/            Feed: sidebar filters, grid/list, featured hero
+├── blog/[slug]/          Reader: progress, TOC, likes, comments, related posts
+├── editor/               Studio: split pane, autosave, AI category, publish run log
+├── saved/  profile/      Bookmark queue · author stats and post management
+├── login/  register/     Auth pages
+├── components/
+│   ├── SiteHeader · SiteFooter · AuthShell
+│   ├── PostCard · Avatar · BookmarkButton
+│   ├── ArticleBody · CodeBlock
+│   ├── CommandPalette · ThemeToggle · Toast · Spotlight
+│   └── ComposerDemo
+├── context/              AuthContext (JWT session)
+├── hooks/                usePosts · useBookmarks
+├── utils/                markdown (parse, render, blocksToMarkdown, safeUrl) · author
+├── data/                 Seed posts and content block types
+├── globals.css           Design tokens (dark/light) and component styles
+├── layout.tsx            Fonts, no-flash theme bootstrap, providers
+└── not-found.tsx · error.tsx · loading.tsx
+backend/
+├── app.py                Flask API: register, login, me, health
+└── requirements.txt
+docs/screenshots/         Images used in this README
+```
+
+---
+
+## 9. Backend API & ML service
+
+**Flask API**
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | — | Create an account, returns a JWT |
+| `POST` | `/api/auth/login` | — | Log in, returns a JWT |
+| `GET` | `/api/auth/me` | JWT | Current user |
+| `GET` | `/api/health` | — | Health check |
+
+**ML category prediction**
+
+```http
+POST https://blogengine-zovn.onrender.com/predict
+Content-Type: application/json
+
+{ "title": "Getting Started with Server Components", "description": "A deep dive into RSC." }
+```
+
+```json
+{ "prediction": "Next.js" }
+```
+
+The service runs on a free tier and can take around 30 seconds to wake up. The studio times out after 30 s with a friendly message and lets you choose a category manually.
+
+---
+
+## 10. What's new in this fork
+
+The fork was done in two passes.
+
+**Pass 1 — fixes and features**
+
+| Issue in the original | Fix |
+|---|---|
+| Editing a post flattened it to plain text, **silently deleting code blocks, lists and tips** on save | Blocks are converted back to Markdown for editing (`blocksToMarkdown`) |
+| Landing page advertised AI summaries, recommendations, image uploads and invented stats | Copy now describes only what exists |
+| Dead "Forgot?" link on login | Removed until a reset flow exists |
+| "My posts" matched authors by *display name* | Posts carry the author id (name matching remains only for seed data) |
+| `javascript:` URLs allowed in user-authored links | Scheme allow-list (`safeUrl`) |
+| Read time computed from the summary | Computed from the body |
+| `backend/venv` (850 files) and the SQLite DB committed despite `.gitignore` | Untracked |
+| Default JWT secret used silently | Backend logs a warning |
+
+New: bookmarks and Saved page, tag filter and sorting, search over tags/authors, live preview, draft autosave, reading progress, table of contents, related posts, share, image / numbered-list / blockquote Markdown, password strength meter, 404/error/loading pages.
+
+**Pass 2 — the futuristic redesign**
+
+- New **Neon Terminal** theme: orange + cyan on a dark grid canvas (replacing the earlier indigo palette), dark by default with an AA-compliant light theme.
+- **Command palette** (`⌘/Ctrl+K`).
+- **Landing page** rebuilt around a live studio demo, a pipeline and a bento grid.
+- **Feed** rebuilt with a control sidebar and grid/list layouts.
+- **Studio**: true split-pane editor and preview, AI "scanning" state, and a **publish run log**.
+- **Reader**: HUD-style header, terminal code windows with copy.
+- Light-theme contrast fixed after measuring it (orange text 4.34 → 5.18, white-on-orange button 3.50 → dark ink at 5.65, tertiary grey 4.12 → 5.14).
+- GSAP removed; effects are CSS-only.
+
+---
+
+## 11. Known limitations & roadmap
+
+In rough priority order:
+
+1. **Posts, likes, comments and bookmarks live in `localStorage`.** Only accounts are stored server-side, so content is not shared between users or devices. Next step: a `posts` / `comments` / `likes` API on the Flask backend with ownership checks, then move `usePosts` onto it.
+2. **No password reset or email verification.**
+3. **JWT is kept in `localStorage`** (readable by any XSS). Move to an `HttpOnly` cookie once the backend serves posts.
+4. **No image upload.** Covers and inline images are URLs.
+5. **No automated tests.** The Markdown parser (`app/utils/markdown.tsx`) and the backend auth routes are the best first targets.
+6. **Per-browser counters.** View and like counts are local, a consequence of (1).
+7. **The landing-page category chip is a demo**, not a live call to the ML service.
+8. **Pagination / infinite scroll** for the feed once posts are server-backed.
+
+---
+
+## 12. Deployment & license
+
+The upstream project deploys the frontend on Vercel and the backend and ML service on Render; [`vercel.json`](vercel.json) describes the combined deployment. For your own deployment set `NEXT_PUBLIC_API_URL` on the frontend and `JWT_SECRET_KEY` and `CORS_ORIGINS` on the backend.
+
+MIT © 2026 Adithyan (original project). This fork's changes are by Meghana.
+
