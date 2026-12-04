@@ -267,7 +267,9 @@ main { flex: 1; }
 .site-footer .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 
 @media (max-width: 720px) {
-  .nav a { padding: 8px 10px; font-size: 13px; }
+  .site-header .bar { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 6px; row-gap: 4px; }
+  .nav { order: 3; width: 100%; }
+  .nav a { flex: 1; text-align: center; padding: 8px 10px; font-size: 13px; }
   .hide-sm { display: none !important; }
 }
 
