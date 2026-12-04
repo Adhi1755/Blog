@@ -511,3 +511,6 @@ main { flex: 1; }
 @media (min-width: 760px) { .hero-card { grid-template-columns: 1.05fr 1fr; } .hero-card .thumb { aspect-ratio: auto; min-height: 300px; height: 100%; } }
 .hero-card .body { padding: clamp(20px, 3vw, 36px); justify-content: center; gap: 14px; }
 .post-card .body > .badge { align-self: flex-start; }
+
+/* Reader meta line */
+.meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }

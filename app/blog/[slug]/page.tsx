@@ -161,18 +161,20 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
       <SiteHeader />
       <main id="main">
         <header className="wrap-narrow fade-up" style={{ paddingTop: 48 }}>
-          <Link href="/dashboard" className="muted" style={{ fontSize: 14 }}>← All posts</Link>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '24px 0 14px', flexWrap: 'wrap' }}>
+          <Link href="/dashboard" className="muted mono" style={{ fontSize: 13 }}>← cd /feed</Link>
+          <div className="meta-line mono" style={{ margin: '24px 0 16px' }}>
             <span className="badge">{post.category}</span>
-            <span className="faint" style={{ fontSize: 14 }}>{post.date} · {post.readTime}</span>
+            <span>{post.date}</span><span aria-hidden="true">//</span>
+            <span>{post.readTime}</span><span aria-hidden="true">//</span>
+            <span>{(post.views ?? 0).toLocaleString()} {post.views === 1 ? 'view' : 'views'}</span>
           </div>
-          <h1 style={{ fontSize: 'clamp(34px,6vw,54px)' }}>{post.title}</h1>
-          <p className="muted" style={{ fontSize: 20, marginTop: 16, lineHeight: 1.55 }}>{post.excerpt}</p>
+          <h1 style={{ fontSize: 'clamp(36px,6.4vw,64px)', letterSpacing: '-0.045em' }}>{post.title}</h1>
+          <p className="muted" style={{ fontSize: 20, marginTop: 18, lineHeight: 1.55 }}>{post.excerpt}</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 28, flexWrap: 'wrap' }}>
             <Avatar name={post.author.name} />
             <div style={{ fontSize: 14, lineHeight: 1.3 }}>
               <div style={{ fontWeight: 600 }}>{post.author.name}</div>
-              <div className="faint">{(post.views ?? 0).toLocaleString()} {post.views === 1 ? 'view' : 'views'}</div>
+              <div className="faint mono" style={{ fontSize: 12 }}>author</div>
             </div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <BookmarkButton slug={slug} label />
@@ -202,7 +204,7 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
             )}
 
             <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 32, justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <span className="muted">Did this help? Let the author know.</span>
+              <span className="muted mono" style={{ fontSize: 13 }}>&gt; was this useful? send a signal to the author</span>
               <button className="btn btn-line" aria-pressed={liked} onClick={handleLike} disabled={liked}
                 style={liked ? { color: 'var(--danger)', borderColor: 'var(--danger)', opacity: 1 } : undefined}>
                 {liked ? '♥' : '♡'} {post.likes ?? 0}
@@ -210,7 +212,7 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
             </div>
 
             <section aria-labelledby="comments-h" style={{ marginTop: 56 }}>
-              <h2 id="comments-h" style={{ fontSize: 28, marginBottom: 20 }}>Discussion ({comments.length})</h2>
+              <h2 id="comments-h" style={{ fontSize: 28, marginBottom: 20 }}>Discussion <span className="mono faint" style={{ fontSize: 16 }}>[{comments.length}]</span></h2>
               <form onSubmit={handleComment} className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
                 {!user && (
                   <div className="field">
@@ -244,7 +246,7 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
 
         {related.length > 0 && (
           <section className="wrap" style={{ marginTop: 80 }} aria-labelledby="related-h">
-            <h2 id="related-h" style={{ fontSize: 28, marginBottom: 20 }}>Keep reading</h2>
+            <h2 id="related-h" style={{ fontSize: 28, marginBottom: 20 }}>Next in the queue</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 24 }}>
               {related.map(p => <PostCard key={p.slug} post={p} />)}
             </div>
