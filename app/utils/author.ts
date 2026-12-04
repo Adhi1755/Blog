@@ -1,4 +1,4 @@
-const PALETTE = ['#4f46e5', '#0f766e', '#b45309', '#be185d', '#1d4ed8', '#7c3aed', '#047857', '#c2410c']
+const PALETTE = ['#c2410c', '#0e7490', '#047857', '#be123c', '#b45309', '#0369a1', '#4d7c0f', '#b91c1c']
 
 export function initialsOf(name: string): string {
   return (

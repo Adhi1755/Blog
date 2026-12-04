@@ -7,19 +7,17 @@ type Theme = 'light' | 'dark'
 function resolve(): Theme {
   const attr = document.documentElement.getAttribute('data-theme')
   if (attr === 'light' || attr === 'dark') return attr
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return 'dark'
 }
 
 function subscribe(cb: () => void) {
   const obs = new MutationObserver(cb)
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  const mq = window.matchMedia('(prefers-color-scheme: dark)')
-  mq.addEventListener('change', cb)
-  return () => { obs.disconnect(); mq.removeEventListener('change', cb) }
+  return () => obs.disconnect()
 }
 
 export default function ThemeToggle() {
-  const theme = useSyncExternalStore<Theme>(subscribe, resolve, () => 'light')
+  const theme = useSyncExternalStore<Theme>(subscribe, resolve, () => 'dark')
 
   function toggle() {
     const next: Theme = theme === 'dark' ? 'light' : 'dark'
