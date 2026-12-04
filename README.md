@@ -211,7 +211,7 @@ A walk through every screen: what you are looking at, and where it lives in the 
 |---|---|---|
 | ![Feed in the light theme](docs/screenshots/feed-light.png) | ![Feed on a phone](docs/screenshots/mobile-feed.png) | ![Landing on a phone](docs/screenshots/mobile-landing.png) |
 
-**What you're seeing.** The same interface in the opt-in **light theme** (a slightly deeper orange keeps text contrast above AA), and on a 390 px phone where the navigation drops to its own row and the sidebar stacks above the posts. No page scrolls horizontally on any route at 375 px.
+**What you're seeing.** The same interface in the opt-in **light theme** (colours tuned to meet WCAG AA contrast — see the [design system](#6-design-system)), and on a 390 px phone where the navigation drops to its own row and the sidebar stacks above the posts. No page scrolls horizontally on any route at 375 px.
 
 ---
 
