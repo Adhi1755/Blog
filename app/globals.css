@@ -366,3 +366,6 @@ main { flex: 1; }
   .auth-aside blockquote footer { margin-top: 16px; color: var(--ink-2); }
   .auth-mobile-logo { display: none; }
 }
+
+.peek { display: grid; grid-template-columns: 1fr; gap: 24px; padding: 28px; }
+@media (min-width: 700px) { .peek { grid-template-columns: 1fr 1fr; } }
