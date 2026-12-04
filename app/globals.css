@@ -347,3 +347,6 @@ main { flex: 1; }
   .toc-sticky { position: sticky; top: 96px; max-width: 220px; margin-left: auto; }
 }
 @media (max-width: 1023px) { .article-grid > article { max-width: 720px; margin: 0 auto; width: 100%; } }
+
+.editor-grid { display: grid; grid-template-columns: 1fr; gap: 28px; align-items: start; }
+@media (min-width: 960px) { .editor-grid { grid-template-columns: minmax(0, 1fr) 300px; } .editor-grid aside { position: sticky; top: 88px; } }
