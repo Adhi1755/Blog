@@ -126,7 +126,7 @@ export function countWords(text: string): number {
 export function renderInline(text: string | undefined): React.ReactNode {
   if (!text) return null
 
-  const regex = /(\*\*[^*]+\*\*|(?<![\w])_[^_]+_(?![\w])|`[^`]+`|\[[^\]]*\]\([^)]*\))/g
+  const regex = /(\*\*[^*]+\*\*|(?<![\w])_[^_]+_(?![\w])|`[^`]+`|\[[^\]]*\]\((?:[^()]|\([^()]*\))*\))/g
   return text.split(regex).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return <strong key={i}>{part.slice(2, -2)}</strong>
@@ -137,7 +137,7 @@ export function renderInline(text: string | undefined): React.ReactNode {
     if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
       return <code key={i}>{part.slice(1, -1)}</code>
     }
-    const link = part.match(/^\[([^\]]*)\]\(([^)]*)\)$/)
+    const link = part.match(/^\[([^\]]*)\]\(((?:[^()]|\([^()]*\))*)\)$/)
     if (link) {
       const href = safeUrl(link[2])
       if (!href) return <React.Fragment key={i}>{link[1]}</React.Fragment>
