@@ -164,8 +164,8 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
           <Link href="/dashboard" className="muted mono" style={{ fontSize: 13 }}>← cd /feed</Link>
           <div className="meta-line mono" style={{ margin: '24px 0 16px' }}>
             <span className="badge">{post.category}</span>
-            <span>{post.date}</span><span aria-hidden="true">//</span>
-            <span>{post.readTime}</span><span aria-hidden="true">//</span>
+            <span>{post.date}</span><span aria-hidden="true">{'//'}</span>
+            <span>{post.readTime}</span><span aria-hidden="true">{'//'}</span>
             <span>{(post.views ?? 0).toLocaleString()} {post.views === 1 ? 'view' : 'views'}</span>
           </div>
           <h1 style={{ fontSize: 'clamp(36px,6.4vw,64px)', letterSpacing: '-0.045em' }}>{post.title}</h1>
