@@ -35,7 +35,11 @@ CORS(
     automatic_options=True,
 )
 
-app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY", "blogspace-dev-secret-change-in-prod")
+_DEV_SECRET = "blogspace-dev-secret-change-in-prod"
+app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY", _DEV_SECRET)
+if app.config["JWT_SECRET_KEY"] == _DEV_SECRET and os.environ.get("FLASK_ENV") != "development":
+    # The default is public (it is in this repo): anyone could mint valid tokens.
+    app.logger.warning("JWT_SECRET_KEY is not set - using the insecure development default. Set it in production.")
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=8)
 
 jwt = JWTManager(app)
