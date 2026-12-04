@@ -514,3 +514,47 @@ main { flex: 1; }
 
 /* Reader meta line */
 .meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+
+/* ─────────────────────────────────────────────────────────
+   STUDIO (editor)
+───────────────────────────────────────────────────────── */
+.studio { max-width: 1400px; }
+.studio-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.title-input { font-family: var(--font-display); font-size: clamp(22px, 3vw, 30px); font-weight: 600; letter-spacing: -0.03em; padding: 14px 16px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 18px 0 22px; }
+.scan-bar { height: 3px; border-radius: 3px; overflow: hidden; background: var(--surface-2); position: relative; }
+.scan-bar::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--accent-2), transparent); animation: scan 1s linear infinite; }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+.studio-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+@media (min-width: 1100px) { .studio-tabs { display: none; } }
+.studio-split { display: grid; grid-template-columns: 1fr; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+@media (min-width: 1100px) { .studio-split { grid-template-columns: 1fr 1fr; } .pane-preview { border-left: 1px solid var(--line); } }
+@media (max-width: 1099px) {
+  .studio-split[data-tab="write"] .pane-preview { display: none; }
+  .studio-split[data-tab="preview"] .pane-edit { display: none; }
+}
+.pane { display: flex; flex-direction: column; min-width: 0; }
+.pane-head { display: flex; justify-content: space-between; padding: 11px 18px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 60%, transparent); border-radius: var(--radius) var(--radius) 0 0; }
+.toolbar { display: flex; gap: 4px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.tool { min-width: 34px; height: 32px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); border-radius: 8px; font-family: var(--font-mono); font-size: 13px; transition: all 0.15s; }
+.tool:hover { color: var(--accent-text); border-color: var(--accent); }
+.code-area { flex: 1; min-height: 560px; resize: vertical; background: transparent; color: var(--ink); border: 0; outline: none; padding: 18px; font-family: var(--font-mono); font-size: 14px; line-height: 1.75; tab-size: 2; }
+.code-area::placeholder { color: var(--ink-3); }
+.code-area.invalid { box-shadow: inset 0 0 0 1px var(--danger); }
+.pane-preview .render { padding: 22px 26px; min-height: 560px; max-height: 78vh; overflow-y: auto; }
+.pane-preview .prose { font-size: 16px; line-height: 1.75; }
+.pane-preview .prose h2 { font-size: 26px; }
+
+.run-log { max-width: 520px; }
+.run-bar { height: 3px; background: var(--surface-2); }
+.run-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 14px var(--accent); transition: width 0.35s var(--ease); }
+.run-steps { list-style: none; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.run-steps li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 11px 6px; font-size: 15px; color: var(--ink-3); border-radius: 8px; }
+.run-steps li[data-state="active"] { color: var(--ink); background: var(--accent-soft); }
+.run-steps li[data-state="done"] { color: var(--ink); }
+.run-icon { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 50%; }
+li[data-state="done"] .run-icon { color: var(--ok); background: var(--ok-soft); }
+li[data-state="active"] .run-icon { border: 2px solid var(--accent); border-top-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.run-detail { font-size: 11px; text-align: right; }
