@@ -16,14 +16,16 @@ function subscribe(cb: () => void) {
   return () => obs.disconnect()
 }
 
+export function toggleTheme(): Theme {
+  const next: Theme = resolve() === 'dark' ? 'light' : 'dark'
+  document.documentElement.setAttribute('data-theme', next)
+  try { localStorage.setItem('blogram_theme', next) } catch { /* private mode */ }
+  return next
+}
+
 export default function ThemeToggle() {
   const theme = useSyncExternalStore<Theme>(subscribe, resolve, () => 'dark')
-
-  function toggle() {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.setAttribute('data-theme', next)
-    try { localStorage.setItem('blogram_theme', next) } catch { /* private mode */ }
-  }
+  const toggle = () => { toggleTheme() }
 
   return (
     <button

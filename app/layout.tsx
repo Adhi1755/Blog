@@ -4,6 +4,7 @@ import './globals.css'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './components/Toast'
 import Spotlight from './components/Spotlight'
+import CommandPalette from './components/CommandPalette'
 
 const display = Space_Grotesk({ variable: '--font-grotesk', subsets: ['latin'], display: 'swap' })
 const body = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'swap' })
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>
           <Spotlight />
+          <CommandPalette />
         </AuthProvider>
       </body>
     </html>
