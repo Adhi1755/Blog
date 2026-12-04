@@ -172,7 +172,7 @@ export default function BlogPostPage({ params }: { params: Promise<{ slug: strin
             <Avatar name={post.author.name} />
             <div style={{ fontSize: 14, lineHeight: 1.3 }}>
               <div style={{ fontWeight: 600 }}>{post.author.name}</div>
-              <div className="faint">{(post.views ?? 0).toLocaleString()} views</div>
+              <div className="faint">{(post.views ?? 0).toLocaleString()} {post.views === 1 ? 'view' : 'views'}</div>
             </div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <BookmarkButton slug={slug} label />

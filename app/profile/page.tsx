@@ -65,7 +65,7 @@ export default function ProfilePage() {
                 <div style={{ flex: 1, minWidth: 220 }}>
                   <Link href={`/blog/${p.slug}`} style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 600 }}>{p.title}</Link>
                   <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>
-                    {p.category} · {p.date} · {(p.views ?? 0).toLocaleString()} views · ♥ {p.likes ?? 0}{p.featured && ' · Featured'}
+                    {p.category} · {p.date} · {(p.views ?? 0).toLocaleString()} {p.views === 1 ? 'view' : 'views'} · ♥ {p.likes ?? 0}{p.featured && ' · Featured'}
                   </div>
                 </div>
                 <Link href={`/editor?edit=${p.slug}`} className="btn btn-line btn-sm">Edit</Link>
