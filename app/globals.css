@@ -369,3 +369,6 @@ main { flex: 1; }
 
 .peek { display: grid; grid-template-columns: 1fr; gap: 24px; padding: 28px; }
 @media (min-width: 700px) { .peek { grid-template-columns: 1fr 1fr; } }
+
+.post-card .body > .badge { align-self: flex-start; }
+.post-card.hero .thumb { aspect-ratio: auto; min-height: 260px; height: 100%; }

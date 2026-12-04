@@ -113,7 +113,7 @@ export default function FeedPage() {
 
           {/* Featured */}
           {hero && (
-            <article className="post-card fade-up" style={{ marginTop: 36, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+            <article className="post-card hero fade-up" style={{ marginTop: 36, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
               <Thumb post={hero} />
               <div className="body" style={{ padding: 'clamp(20px,4vw,40px)', justifyContent: 'center', gap: 14 }}>
                 <span className="badge">Featured · {hero.category}</span>
