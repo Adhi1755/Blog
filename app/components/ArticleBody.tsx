@@ -1,4 +1,5 @@
 import type { ContentBlock } from '../data/posts'
+import CodeBlock from './CodeBlock'
 import { renderInline, safeUrl, slugifyHeading } from '../utils/markdown'
 
 export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
@@ -11,12 +12,7 @@ export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
           case 'paragraph':
             return <p key={i}>{renderInline(b.text)}</p>
           case 'code':
-            return (
-              <div key={i}>
-                <div className="code-lang">{b.language}</div>
-                <pre><code>{b.code}</code></pre>
-              </div>
-            )
+            return <CodeBlock key={i} code={b.code} language={b.language} />
           case 'tip':
             return <div key={i} className="callout"><b>Tip · </b>{renderInline(b.text)}</div>
           case 'quote':
